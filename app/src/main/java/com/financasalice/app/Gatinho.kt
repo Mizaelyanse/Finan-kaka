@@ -1,6 +1,6 @@
 package com.financasalice.app
 
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -28,12 +28,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -60,10 +59,8 @@ fun PopupGatinho(categoria: Categoria, gasto: Centavos, limite: Centavos, fechar
             Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Color.White).padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Gatinho(Modifier.size(170.dp))
-            Spacer(Modifier.height(8.dp))
-            Text("Miau!", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Cores.Texto)
-            Spacer(Modifier.height(8.dp))
+            Gatinho(Modifier.size(190.dp))
+            Spacer(Modifier.height(14.dp))
             Text(fraseGatinho(categoria.nome), fontSize = 17.sp, textAlign = TextAlign.Center, color = Cores.Texto, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(14.dp))
             Text(
@@ -77,83 +74,13 @@ fun PopupGatinho(categoria: Categoria, gasto: Centavos, limite: Centavos, fechar
     }
 }
 
-/** Gatinho gordinho desenhado (provisório até a imagem de verdade). */
+/** O gatinho gordinho de óculos. */
 @Composable
 fun Gatinho(modifier: Modifier = Modifier) {
-    val pelo = Color(0xFFF0A65A)
-    val pelo2 = Color(0xFFD9853A)
-    val contorno = Color(0xFF3A2A1E)
-    val rosa = Color(0xFFF7A1A8)
-    Canvas(modifier) {
-        val w = size.width
-        val h = size.height
-        val linha = Stroke(w * 0.022f, cap = StrokeCap.Round)
-        // rabo
-        val rabo = Path().apply {
-            moveTo(w * 0.80f, h * 0.80f)
-            cubicTo(w * 1.02f, h * 0.78f, w * 0.98f, h * 0.50f, w * 0.86f, h * 0.52f)
-        }
-        drawPath(rabo, pelo2, style = Stroke(w * 0.07f, cap = StrokeCap.Round))
-        // corpo bem redondo
-        drawOval(pelo, Offset(w * 0.14f, h * 0.42f), Size(w * 0.72f, h * 0.55f))
-        drawOval(contorno, Offset(w * 0.14f, h * 0.42f), Size(w * 0.72f, h * 0.55f), style = linha)
-        drawOval(Color(0xFFFFE3C4), Offset(w * 0.30f, h * 0.58f), Size(w * 0.40f, h * 0.34f)) // barriga
-        // patinhas
-        listOf(0.30f, 0.56f).forEach { x ->
-            drawOval(pelo, Offset(w * x, h * 0.88f), Size(w * 0.14f, h * 0.09f))
-            drawOval(contorno, Offset(w * x, h * 0.88f), Size(w * 0.14f, h * 0.09f), style = linha)
-        }
-        // orelhas
-        listOf(false, true).forEach { dir ->
-            val s = if (dir) -1f else 1f
-            val cx = w * 0.5f
-            val orelha = Path().apply {
-                moveTo(cx - s * w * 0.26f, h * 0.22f)
-                lineTo(cx - s * w * 0.24f, h * 0.02f)
-                lineTo(cx - s * w * 0.07f, h * 0.12f)
-                close()
-            }
-            drawPath(orelha, pelo)
-            drawPath(orelha, contorno, style = linha)
-            val dentro = Path().apply {
-                moveTo(cx - s * w * 0.225f, h * 0.17f)
-                lineTo(cx - s * w * 0.215f, h * 0.07f)
-                lineTo(cx - s * w * 0.12f, h * 0.125f)
-                close()
-            }
-            drawPath(dentro, rosa)
-        }
-        // cabeça
-        drawOval(pelo, Offset(w * 0.20f, h * 0.06f), Size(w * 0.60f, h * 0.46f))
-        drawOval(contorno, Offset(w * 0.20f, h * 0.06f), Size(w * 0.60f, h * 0.46f), style = linha)
-        // listras
-        listOf(0.44f, 0.5f, 0.56f).forEach { x ->
-            drawLine(pelo2, Offset(w * x, h * 0.08f), Offset(w * x, h * 0.15f), w * 0.02f, StrokeCap.Round)
-        }
-        // olhos bravinhos (sobrancelhas inclinadas)
-        listOf(0.38f, 0.62f).forEachIndexed { i, x ->
-            drawCircle(contorno, w * 0.045f, Offset(w * x, h * 0.27f))
-            drawCircle(Color.White, w * 0.015f, Offset(w * x + w * 0.012f, h * 0.26f))
-            val s = if (i == 0) 1f else -1f
-            drawLine(contorno, Offset(w * x - s * w * 0.06f, h * 0.19f), Offset(w * x + s * w * 0.04f, h * 0.215f), w * 0.022f, StrokeCap.Round)
-        }
-        // bochechas
-        drawCircle(rosa.copy(alpha = 0.7f), w * 0.045f, Offset(w * 0.30f, h * 0.36f))
-        drawCircle(rosa.copy(alpha = 0.7f), w * 0.045f, Offset(w * 0.70f, h * 0.36f))
-        // nariz e boca emburrada
-        drawCircle(rosa, w * 0.022f, Offset(w * 0.5f, h * 0.33f))
-        val boca = Path().apply {
-            moveTo(w * 0.44f, h * 0.40f)
-            quadraticTo(w * 0.5f, h * 0.36f, w * 0.56f, h * 0.40f)
-        }
-        drawPath(boca, contorno, style = linha)
-        // bigodes
-        listOf(-1f, 1f).forEach { s ->
-            listOf(0.33f, 0.37f).forEach { y ->
-                drawLine(contorno, Offset(w * 0.5f + s * w * 0.12f, h * y), Offset(w * 0.5f + s * w * 0.32f, h * (y - 0.02f + (y - 0.35f))), w * 0.01f, StrokeCap.Round)
-            }
-        }
-    }
+    Image(
+        ImageBitmap.imageResource(R.drawable.gatinho), contentDescription = "Gatinho gordinho de óculos escuros",
+        modifier = modifier, contentScale = ContentScale.Fit, filterQuality = FilterQuality.None,
+    )
 }
 
 /** Mais → Bronca do gatinho: em quais categorias e a partir de quanto ele aparece. */
