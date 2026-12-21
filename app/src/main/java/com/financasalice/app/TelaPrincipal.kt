@@ -104,12 +104,12 @@ fun TelaPrincipal(
             if (!mes.isBefore(atual) && r.previsto != saldo) {
                 Text(
                     "Previsto no fim do mês: " + Formato.moeda(r.previsto, oculto),
-                    color = if (r.previsto < 0) Cores.Despesa else Cores.TextoNoPreto, fontSize = 12.sp,
-                    modifier = Modifier.clip(RoundedCornerShape(50)).background(Color.Black).padding(horizontal = 12.dp, vertical = 5.dp),
+                    color = if (r.previsto < 0) Color(0xFFFF8A80) else Color(0xFFE4E4E7), fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clip(RoundedCornerShape(50)).background(Color(0xFF34343A)).padding(horizontal = 14.dp, vertical = 6.dp),
                 )
             }
             Spacer(Modifier.height(16.dp))
-            Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 ResumoSeta("Receitas", r.receitas, true, oculto, Modifier.weight(1f))
                 ResumoSeta("Despesas", r.despesas + r.cartao, false, oculto, Modifier.weight(1f))
             }
@@ -226,14 +226,18 @@ fun TelaPrincipal(
 @Composable
 private fun ResumoSeta(rotulo: String, valor: Centavos, entrada: Boolean, oculto: Boolean, modifier: Modifier) {
     val cor = if (entrada) Cores.Receita else Cores.Despesa
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(44.dp).clip(CircleShape).background(cor), contentAlignment = Alignment.Center) {
-            Text(if (entrada) "↑" else "↓", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+    // Quadrado branco: verde e vermelho com contraste total sobre o cabeçalho preto
+    Row(
+        modifier.clip(RoundedCornerShape(16.dp)).background(Color.White).padding(horizontal = 12.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(38.dp).clip(CircleShape).background(cor), contentAlignment = Alignment.Center) {
+            Text(if (entrada) "↑" else "↓", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.width(10.dp))
         Column {
-            Text(rotulo, color = Cores.TextoNoPreto, fontSize = 13.sp)
-            Text(Formato.moeda(valor, oculto), color = if (entrada) Color(0xFF5FBF83) else Color(0xFFF07A72), fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(rotulo, color = Cores.TextoSuave, fontSize = 12.sp)
+            Text(Formato.moeda(valor, oculto), color = cor, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
