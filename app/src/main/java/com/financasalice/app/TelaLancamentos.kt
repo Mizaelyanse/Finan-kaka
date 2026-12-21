@@ -59,7 +59,7 @@ fun TelaLancamentos(repo: Repositorio, mes: YearMonth, mudarMes: (YearMonth) -> 
     }.sortedWith(compareByDescending<Lancamento> { it.data }.thenByDescending { it.id })
 
     val entradas = doMes.filter { it.tipo == Tipo.RECEITA }.sumOf { it.valor }
-    val saidas = doMes.filter { it.tipo == Tipo.DESPESA || it.tipo == Tipo.DESPESA_CARTAO }.sumOf { it.valor }
+    val saidas = Calculos.gastos(d, mes)
 
     Column(Modifier.fillMaxSize()) {
         val atual = YearMonth.now()

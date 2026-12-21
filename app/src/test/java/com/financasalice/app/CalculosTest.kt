@@ -92,6 +92,24 @@ class CalculosTest {
         assertEquals(60_000L, Calculos.resumo(r.dados, dez).cartao)
     }
 
+    @Test fun despesasIguaisEmTodasAsTelasEPrevistoComAtrasadas() {
+        val r = repo()
+        r.salvarCartao(nubank.copy(id = 0))
+        val c = r.dados.cartoes.first()
+        val banco = r.dados.contas[1].id
+        r.adicionar(Lancamento(0, Tipo.DESPESA, 10_000, "Mercado", dia(12, 2), contaId = banco))
+        r.adicionar(Lancamento(0, Tipo.DESPESA_CARTAO, 5_000, "Pizza", dia(12, 10), cartaoId = c.id)) // fatura de janeiro
+        r.adicionar(Lancamento(0, Tipo.DESPESA, 7_000, "Luz de novembro", dia(11, 20), contaId = banco, pago = false))
+        val dez = YearMonth.of(2026, 12)
+        // Gasto de dezembro: despesa + compra no cartão feita em dezembro
+        assertEquals(15_000L, Calculos.gastos(r.dados, dez))
+        assertEquals(15_000L, Calculos.gastosPorCategoria(r.dados, dez).sumOf { it.second })
+        // Previsto desconta a luz atrasada de novembro
+        val res = Calculos.resumo(r.dados, dez)
+        assertEquals(7_000L, res.despesasPendentes)
+        assertEquals(-10_000L - 7_000L, res.previsto)
+    }
+
     @Test fun excluirParcelas() {
         val r = repo()
         r.salvarCartao(nubank.copy(id = 0))

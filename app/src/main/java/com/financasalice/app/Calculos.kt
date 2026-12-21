@@ -63,8 +63,8 @@ object Calculos {
         val receitas: Centavos,
         val despesas: Centavos,
         val cartao: Centavos, // faturas que vencem no mês
-        val receitasPendentes: Centavos,
-        val despesasPendentes: Centavos,
+        val receitasPendentes: Centavos, // a receber até o fim do mês (inclui atrasadas)
+        val despesasPendentes: Centavos, // a pagar até o fim do mês (inclui atrasadas)
         val faturasAbertas: Centavos,
         val saldoFimDoMes: Centavos, // saldo nas contas no último dia do mês (só o que foi pago)
     ) {
@@ -85,12 +85,19 @@ object Calculos {
             receitas = rec.sumOf { it.valor },
             despesas = desp.sumOf { it.valor },
             cartao = cartao,
-            receitasPendentes = rec.filter { !it.pago }.sumOf { it.valor },
-            despesasPendentes = desp.filter { !it.pago }.sumOf { it.valor },
+            receitasPendentes = pendentesAte(d, Tipo.RECEITA, mes),
+            despesasPendentes = pendentesAte(d, Tipo.DESPESA, mes),
             faturasAbertas = abertas,
             saldoFimDoMes = saldoTotal(d, mes.atEndOfMonth()),
         )
     }
+
+    private fun pendentesAte(d: Dados, tipo: Tipo, mes: YearMonth): Centavos =
+        d.lancamentos.filter { it.tipo == tipo && !it.pago && !it.data.isAfter(mes.atEndOfMonth()) }.sumOf { it.valor }
+
+    /** Tudo que foi gasto no mês: despesas + compras no cartão (pela data da compra). O mesmo número em todas as telas. */
+    fun gastos(d: Dados, mes: YearMonth): Centavos =
+        d.lancamentos.filter { (it.tipo == Tipo.DESPESA || it.tipo == Tipo.DESPESA_CARTAO) && doMes(it, mes) }.sumOf { it.valor }
 
     /** Gastos do mês por categoria (despesas e compras no cartão pela data da compra), do maior para o menor. */
     fun gastosPorCategoria(d: Dados, mes: YearMonth): List<Pair<Categoria?, Centavos>> =

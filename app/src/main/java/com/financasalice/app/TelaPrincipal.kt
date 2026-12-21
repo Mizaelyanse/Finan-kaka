@@ -111,7 +111,7 @@ fun TelaPrincipal(
             Spacer(Modifier.height(16.dp))
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 ResumoSeta("Receitas", r.receitas, true, oculto, Modifier.weight(1f))
-                ResumoSeta("Despesas", r.despesas + r.cartao, false, oculto, Modifier.weight(1f))
+                ResumoSeta("Despesas", Calculos.gastos(d, mes), false, oculto, Modifier.weight(1f))
             }
         }
 
