@@ -1,0 +1,152 @@
+package com.financasalice.app
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.view.View
+import android.view.WindowManager
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.io.File
+import java.time.LocalDate
+import java.time.YearMonth
+
+/**
+ * Prints das telas desenhadas no computador, com dados de exemplo.
+ * Só roda quando pedido: gradle -Dprints=/pasta testDebugUnitTest --tests "*PrintsTest*"
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "w411dp-h891dp-xxhdpi")
+class PrintsTest {
+    @get:Rule val tela = createAndroidComposeRule<ComponentActivity>()
+    private val pasta = System.getProperty("prints").orEmpty()
+
+    @Before fun preparar() {
+        assumeTrue(pasta.isNotEmpty())
+        Repositorio.usarNosTestes(exemplo())
+        tela.activity.actionBar?.hide()
+    }
+
+    /** Dados de demonstração: um mês típico de uma casa. */
+    private fun exemplo(): Repositorio {
+        val hoje = LocalDate.now()
+        val r = Repositorio(ArmazenamentoMemoria()) { hoje }
+        val d0 = r.dados
+        val carteira = d0.contas[0]
+        val banco = d0.contas[1]
+        r.salvarConta(banco.copy(nome = "Nubank", saldoInicial = 250_000))
+        r.salvarConta(carteira.copy(saldoInicial = 18_000))
+        r.salvarConta(Conta(0, "Poupança", 600_000))
+        r.salvarCartao(Cartao(0, "Cartão Nubank", 400_000, 5, 12))
+        val cartao = r.dados.cartoes.first()
+        fun cat(nome: String, despesa: Boolean = true) = r.dados.categorias.first { it.nome == nome && it.despesa == despesa }.id
+        val m = YearMonth.from(hoje)
+        fun dia(n: Int) = m.atDay(n.coerceAtMost(hoje.dayOfMonth))
+        r.adicionar(Lancamento(0, Tipo.RECEITA, 520_000, "Salário", dia(5), cat("Salário", false), banco.id))
+        r.adicionar(Lancamento(0, Tipo.RECEITA, 85_000, "Freela", dia(12), cat("Renda extra", false), banco.id))
+        r.adicionar(Lancamento(0, Tipo.DESPESA, 62_340, "Mercado do mês", dia(6), cat("Mercado"), banco.id))
+        r.adicionar(Lancamento(0, Tipo.DESPESA, 4_500, "Padaria", dia(9), cat("Alimentação"), carteira.id))
+        r.adicionar(Lancamento(0, Tipo.DESPESA, 18_000, "Gasolina", dia(10), cat("Transporte"), banco.id))
+        r.adicionar(Lancamento(0, Tipo.DESPESA, 9_990, "Internet", dia(8), cat("Contas da casa"), banco.id))
+        r.adicionar(Lancamento(0, Tipo.DESPESA_CARTAO, 15_990, "Farmácia", dia(3), cat("Saúde"), cartaoId = cartao.id))
+        r.adicionar(Lancamento(0, Tipo.DESPESA_CARTAO, 120_000, "Geladeira", dia(2), cat("Compras"), cartaoId = cartao.id), parcelas = 6)
+        r.adicionar(Lancamento(0, Tipo.DESPESA_CARTAO, 8_900, "Pizza", dia(13), cat("Lazer"), cartaoId = cartao.id))
+        r.adicionar(Lancamento(0, Tipo.TRANSFERENCIA, 30_000, "Reserva", dia(6), contaId = banco.id, contaDestinoId = r.dados.contas.last().id))
+        r.salvarFixa(ContaFixa(0, "Aluguel", 150_000, 28, true, cat("Moradia"), banco.id, m))
+        r.salvarFixa(ContaFixa(0, "Luz", 21_000, 25, true, cat("Contas da casa"), banco.id, m))
+        r.salvarMeta(Meta(0, "Viagem de férias", 800_000, 310_000, hoje.plusMonths(7)))
+        r.salvarMeta(Meta(0, "Reserva de emergência", 1_500_000, 600_000))
+        r.salvarOrcamento(cat("Mercado"), 80_000)
+        r.salvarOrcamento(cat("Alimentação"), 40_000)
+        r.salvarOrcamento(cat("Lazer"), 10_000)
+        return r
+    }
+
+    /** Desenha todas as janelas abertas (tela, menus e diálogos), como o print do celular. */
+    private fun print(nome: String) {
+        tela.mainClock.advanceTimeBy(1200)
+        tela.waitForIdle()
+        val raiz = tela.activity.window.decorView
+        val bmp = Bitmap.createBitmap(raiz.width, raiz.height, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        val wmg = Class.forName("android.view.WindowManagerGlobal")
+        val global = wmg.getMethod("getInstance").invoke(null)
+        @Suppress("UNCHECKED_CAST")
+        val janelas = wmg.getDeclaredField("mViews").apply { isAccessible = true }.get(global) as List<View>
+        janelas.filter { it.isShown || it == raiz }.forEach { v ->
+            val lp = v.layoutParams as? WindowManager.LayoutParams
+            val dialogo = v != raiz && lp != null && lp.flags and WindowManager.LayoutParams.FLAG_DIM_BEHIND != 0
+            if (dialogo) c.drawColor(android.graphics.Color.argb((lp!!.dimAmount * 255).toInt(), 0, 0, 0))
+            val xy = if (dialogo) intArrayOf((raiz.width - v.width) / 2, (raiz.height - v.height) / 2)
+                else IntArray(2).also { v.getLocationOnScreen(it) }
+            c.save(); c.translate(xy[0].toFloat(), xy[1].toFloat()); v.draw(c); c.restore()
+        }
+        File(pasta).mkdirs()
+        File(pasta, "$nome.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    private fun clica(texto: String) {
+        tela.onAllNodesWithText(texto)[0].apply { runCatching { performScrollTo() } }.performClick()
+        tela.mainClock.advanceTimeBy(800)
+    }
+
+    private fun clicaDescricao(texto: String) {
+        tela.onAllNodesWithContentDescription(texto)[0].performClick()
+        tela.mainClock.advanceTimeBy(800)
+    }
+
+    private fun abrir() {
+        tela.mainClock.autoAdvance = false
+        tela.setContent { TemaAlice { App() } }
+        tela.mainClock.advanceTimeBy(500)
+    }
+
+    @Test fun abertura() {
+        tela.mainClock.autoAdvance = false
+        tela.setContent { TemaAlice { AberturaApp(true) {} } }
+        print("01_abertura_blvck_bloc")
+        tela.mainClock.advanceTimeBy(Abertura.BLACK_BLOCK_MS + 600)
+        print("02_abertura_alice")
+    }
+
+    @Test fun telas() {
+        abrir()
+        print("03_principal")
+        clicaDescricao("Novo lançamento")
+        print("04_menu_mais")
+        clica("Despesa")
+        print("05_nova_despesa")
+        clicaDescricao("Voltar")
+        clica("Transações")
+        print("06_transacoes")
+        clica("Planejamento")
+        print("07_planejamento")
+        clica("Mais")
+        print("08_mais_gerenciar")
+        clica("Acompanhar")
+        print("09_mais_acompanhar")
+        clica("Gráficos")
+        print("10_graficos")
+        clicaDescricao("Voltar")
+        clica("Calendário")
+        print("11_calendario")
+        clicaDescricao("Voltar")
+        clica("Gerenciar")
+        clica("Metas")
+        print("12_metas")
+        clicaDescricao("Voltar")
+        clica("Cartões de crédito")
+        clica("Ver fatura")
+        print("13_fatura")
+    }
+}

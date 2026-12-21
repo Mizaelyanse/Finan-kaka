@@ -1,0 +1,244 @@
+package com.financasalice.app
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import java.time.LocalDate
+import java.time.YearMonth
+
+private val tiposEscolha = listOf(Tipo.DESPESA, Tipo.RECEITA, Tipo.DESPESA_CARTAO, Tipo.TRANSFERENCIA)
+
+/** Criar ou editar receita, despesa, despesa no cartão, transferência ou pagamento de fatura. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun FormLancamento(repo: Repositorio, tipoInicial: Tipo, existente: Lancamento?, mesPadrao: YearMonth, fechar: () -> Unit) {
+    val d = repo.dados
+    val hoje = LocalDate.now()
+    val dataPadrao = if (mesPadrao == YearMonth.from(hoje)) hoje else mesPadrao.atDay(hoje.dayOfMonth.coerceAtMost(mesPadrao.lengthOfMonth()))
+    val contasAtivas = d.contas.filter { !it.arquivada || it.id == existente?.contaId || it.id == existente?.contaDestinoId }
+    val cartoesAtivos = d.cartoes.filter { !it.arquivado || it.id == existente?.cartaoId }
+
+    var tipo by rememberSaveable { mutableStateOf(existente?.tipo ?: tipoInicial) }
+    var valor by rememberSaveable { mutableLongStateOf(existente?.valor ?: 0L) }
+    var descricao by rememberSaveable { mutableStateOf(existente?.descricao ?: "") }
+    var categoriaId by rememberSaveable { mutableStateOf(existente?.categoriaId) }
+    var contaId by rememberSaveable { mutableStateOf(existente?.contaId ?: contasAtivas.firstOrNull()?.id) }
+    var destinoId by rememberSaveable { mutableStateOf(existente?.contaDestinoId ?: contasAtivas.getOrNull(1)?.id) }
+    var cartaoId by rememberSaveable { mutableStateOf(existente?.cartaoId ?: cartoesAtivos.firstOrNull()?.id) }
+    var dataTexto by rememberSaveable { mutableStateOf((existente?.data ?: dataPadrao).toString()) }
+    val data = LocalDate.parse(dataTexto)
+    var pago by rememberSaveable { mutableStateOf(existente?.pago ?: !LocalDate.parse(dataTexto).isAfter(hoje)) }
+    var parcelas by rememberSaveable { mutableIntStateOf(1) }
+    var repetir by rememberSaveable { mutableStateOf(false) }
+    var observacao by rememberSaveable { mutableStateOf(existente?.observacao ?: "") }
+    var excluir by rememberSaveable { mutableStateOf(false) }
+    var erro by rememberSaveable { mutableStateOf<String?>(null) }
+
+    val nomeTipo = when (tipo) {
+        Tipo.RECEITA -> "receita"; Tipo.DESPESA -> "despesa"; Tipo.DESPESA_CARTAO -> "despesa no cartão"
+        Tipo.TRANSFERENCIA -> "transferência"; Tipo.PAGAMENTO_FATURA -> "pagamento de fatura"
+    }
+
+    fun salvar() {
+        erro = when {
+            valor <= 0 -> "Digite o valor."
+            tipo == Tipo.DESPESA_CARTAO && cartaoId == null -> "Cadastre um cartão primeiro (Mais → Cartões de crédito)."
+            tipo != Tipo.DESPESA_CARTAO && contaId == null -> "Escolha a conta."
+            tipo == Tipo.TRANSFERENCIA && (destinoId == null || destinoId == contaId) -> "Escolha uma conta de destino diferente da de origem."
+            else -> null
+        }
+        if (erro != null) return
+        val base = Lancamento(
+            id = existente?.id ?: 0,
+            tipo = tipo,
+            valor = valor,
+            descricao = descricao.trim(),
+            data = data,
+            categoriaId = if (tipo == Tipo.TRANSFERENCIA || tipo == Tipo.PAGAMENTO_FATURA) null else categoriaId,
+            contaId = if (tipo == Tipo.DESPESA_CARTAO) null else contaId,
+            contaDestinoId = if (tipo == Tipo.TRANSFERENCIA) destinoId else null,
+            cartaoId = if (tipo == Tipo.DESPESA_CARTAO || tipo == Tipo.PAGAMENTO_FATURA) (if (tipo == Tipo.PAGAMENTO_FATURA) existente?.cartaoId else cartaoId) else null,
+            pago = if (tipo == Tipo.RECEITA || tipo == Tipo.DESPESA) pago else true,
+            parcela = existente?.parcela ?: 1,
+            parcelas = existente?.parcelas ?: 1,
+            grupo = existente?.grupo,
+            fixaId = existente?.fixaId,
+            faturaRef = existente?.faturaRef,
+            observacao = observacao.trim(),
+        )
+        when {
+            existente != null -> repo.salvar(base)
+            repetir && (tipo == Tipo.RECEITA || tipo == Tipo.DESPESA) -> repo.adicionarRecorrente(base)
+            else -> repo.adicionar(base, if (tipo == Tipo.DESPESA_CARTAO) parcelas else 1)
+        }
+        fechar()
+    }
+
+    Column(Modifier.fillMaxSize().background(Cores.Fundo)) {
+        Topo(if (existente == null) "Nova $nomeTipo".replace("Nova pagamento", "Novo pagamento") else "Editar $nomeTipo", fechar) {
+            if (existente != null) IconButton(onClick = { excluir = true }) { Icon(Icons.Filled.Delete, contentDescription = "Excluir", tint = Cores.Despesa) }
+        }
+        Column(
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).imePadding().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            if (existente == null) Segmentos(tiposEscolha, tipo, { it.rotulo.replace("Despesa cartão", "Cartão").replace("Transferência", "Transf.") }, { tipo = it; categoriaId = null })
+
+            CampoValor("Valor", valor, { valor = it; erro = null }, grande = true)
+            Campo(
+                when (tipo) { Tipo.RECEITA -> "Descrição (ex.: salário)"; Tipo.TRANSFERENCIA -> "Descrição (opcional)"; else -> "Descrição (ex.: mercado)" },
+                descricao, { descricao = it },
+            )
+
+            if (tipo != Tipo.TRANSFERENCIA && tipo != Tipo.PAGAMENTO_FATURA) {
+                val cats = d.categorias.filter { it.despesa == (tipo != Tipo.RECEITA) }
+                Text("Categoria", color = Cores.TextoSuave, fontSize = 13.sp)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    cats.forEach { c ->
+                        val sel = c.id == categoriaId
+                        Row(
+                            Modifier.clip(RoundedCornerShape(50))
+                                .background(if (sel) Cores.Destaque else Cores.Cartao)
+                                .border(1.dp, if (sel) Cores.Destaque else Cores.Borda, RoundedCornerShape(50))
+                                .clickable { categoriaId = if (sel) null else c.id }
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Bolinha(corCategoria(c), 9.dp)
+                            Spacer(Modifier.width(6.dp))
+                            Text(c.nome, fontSize = 13.sp, color = if (sel) Cores.SobreDestaque else Cores.Texto, fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal)
+                        }
+                    }
+                }
+            }
+
+            when (tipo) {
+                Tipo.DESPESA_CARTAO -> {
+                    if (cartoesAtivos.isEmpty()) Text("Nenhum cartão cadastrado. Cadastre em Mais → Cartões de crédito.", color = Cores.Aviso)
+                    else {
+                        Seletor("Cartão", cartoesAtivos, d.cartao(cartaoId), { it.nome }, { cartaoId = it.id })
+                        d.cartao(cartaoId)?.let { c ->
+                            Text("Entra na fatura de ${Formato.mes(Calculos.mesFatura(c, data), true).lowercase()}", color = Cores.TextoSuave, fontSize = 13.sp)
+                        }
+                    }
+                }
+                Tipo.TRANSFERENCIA -> {
+                    Seletor("De (sai desta conta)", contasAtivas, d.conta(contaId), { it.nome }, { contaId = it.id })
+                    Seletor("Para (entra nesta conta)", contasAtivas, d.conta(destinoId), { it.nome }, { destinoId = it.id })
+                }
+                else -> Seletor(if (tipo == Tipo.RECEITA) "Entra na conta" else "Sai da conta", contasAtivas, d.conta(contaId), { it.nome }, { contaId = it.id })
+            }
+
+            CampoData(if (tipo == Tipo.DESPESA_CARTAO) "Data da compra" else "Data", data, {
+                dataTexto = it.toString()
+                if (existente == null) pago = !it.isAfter(hoje)
+            })
+
+            if (tipo == Tipo.RECEITA || tipo == Tipo.DESPESA) {
+                Interruptor(if (tipo == Tipo.RECEITA) "Já recebido" else "Já pago", pago, if (pago) null else "Fica em \"a pagar\" e não mexe no saldo até marcar como pago.") { pago = it }
+                if (existente == null) Interruptor("Repetir todo mês", repetir, "Vira uma conta fixa: o app lança sozinho todo mês (edite em Mais → Contas fixas).") { repetir = it }
+            }
+
+            if (tipo == Tipo.DESPESA_CARTAO && existente == null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Parcelas", fontWeight = FontWeight.SemiBold)
+                        Text(if (parcelas > 1) "${parcelas}x de ${Formato.moeda(valor / parcelas)}" else "À vista", color = Cores.TextoSuave, fontSize = 13.sp)
+                    }
+                    BotaoRedondo("−") { if (parcelas > 1) parcelas-- }
+                    Text("$parcelas", fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 14.dp))
+                    BotaoRedondo("+") { if (parcelas < 48) parcelas++ }
+                }
+            }
+            if (existente != null && existente.parcelas > 1) Text("Parcela ${existente.parcela} de ${existente.parcelas}", color = Cores.TextoSuave)
+            if (existente?.fixaId != null) Text("Lançado por uma conta fixa.", color = Cores.TextoSuave, fontSize = 13.sp)
+
+            Campo("Observação (opcional)", observacao, { observacao = it }, linhas = 2)
+            erro?.let { Text(it, color = Cores.Despesa, fontWeight = FontWeight.SemiBold) }
+            Spacer(Modifier.height(4.dp))
+        }
+        Column(Modifier.background(Cores.Fundo).navigationBarsPadding().padding(16.dp)) {
+            BotaoPrincipal(if (existente == null) "Salvar" else "Salvar alterações") { salvar() }
+        }
+    }
+
+    if (excluir && existente != null) {
+        if (existente.parcelas > 1) {
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { excluir = false },
+                containerColor = Cores.CartaoAlto,
+                title = { Text("Excluir parcela", fontWeight = FontWeight.Bold) },
+                text = { Text("Esta é a parcela ${existente.parcela} de ${existente.parcelas}. Excluir só ela ou a compra toda?") },
+                confirmButton = { androidx.compose.material3.TextButton(onClick = { repo.excluir(existente, true); fechar() }) { Text("Todas", color = Cores.Despesa) } },
+                dismissButton = { androidx.compose.material3.TextButton(onClick = { repo.excluir(existente); fechar() }) { Text("Só esta") } },
+            )
+        } else {
+            Confirmar("Excluir lançamento", "Excluir \"${existente.descricao.ifBlank { existente.tipo.rotulo }}\" de ${Formato.moeda(existente.valor)}?", confirmar = { repo.excluir(existente); fechar() }, cancelar = { excluir = false })
+        }
+    }
+}
+
+@Composable
+fun Interruptor(texto: String, ligado: Boolean, ajuda: String? = null, mudar: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable { mudar(!ligado) }, verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(texto, fontWeight = FontWeight.SemiBold)
+            if (ajuda != null) Text(ajuda, color = Cores.TextoSuave, fontSize = 12.sp)
+        }
+        Spacer(Modifier.width(10.dp))
+        Switch(
+            ligado, mudar,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color.White, checkedTrackColor = Cores.Destaque,
+                uncheckedThumbColor = Cores.TextoApagado, uncheckedTrackColor = Cores.Cartao, uncheckedBorderColor = Cores.Borda,
+            ),
+        )
+    }
+}
+
+@Composable
+fun BotaoRedondo(texto: String, tocar: () -> Unit) {
+    androidx.compose.foundation.layout.Box(
+        Modifier.size(40.dp).clip(CircleShape).background(Cores.CartaoAlto).border(1.dp, Cores.Borda, CircleShape).clickable(onClick = tocar),
+        contentAlignment = Alignment.Center,
+    ) { Text(texto, fontSize = 20.sp, fontWeight = FontWeight.Bold) }
+}

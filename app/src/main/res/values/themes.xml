@@ -1,0 +1,12 @@
+<resources>
+    <style name="Tema.Alice" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@android:color/white</item>
+    </style>
+
+    <!-- Abertura do sistema: só o fundo preto (a abertura do app vem em seguida) -->
+    <style name="Tema.Alice.Abertura" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/preto</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/vazio</item>
+        <item name="postSplashScreenTheme">@style/Tema.Alice</item>
+    </style>
+</resources>

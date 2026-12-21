@@ -1,0 +1,181 @@
+package com.financasalice.app
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDate
+import java.time.YearMonth
+
+class CalculosTest {
+    private val hoje = LocalDate.of(2026, 12, 15)
+    private fun dia(m: Int, d: Int, a: Int = 2026) = LocalDate.of(a, m, d)
+    private fun repo() = Repositorio(ArmazenamentoMemoria()) { hoje }
+
+    private val nubank = Cartao(1, "Nubank", 300_000, diaFechamento = 5, diaVencimento = 12)
+    private val viraMes = Cartao(2, "Outro", 100_000, diaFechamento = 25, diaVencimento = 5)
+
+    @Test fun faturaRespeitaFechamento() {
+        // Antes do fechamento: fatura deste mês
+        assertEquals(YearMonth.of(2026, 12), Calculos.mesFatura(nubank, dia(12, 4)))
+        // No dia do fechamento ou depois: próxima
+        assertEquals(YearMonth.of(2027, 1), Calculos.mesFatura(nubank, dia(12, 5)))
+        assertEquals(YearMonth.of(2027, 1), Calculos.mesFatura(nubank, dia(12, 20)))
+        // Vencimento antes do fechamento: vence no mês seguinte ao fechamento
+        assertEquals(YearMonth.of(2027, 1), Calculos.mesFatura(viraMes, dia(12, 10)))
+        assertEquals(YearMonth.of(2027, 2), Calculos.mesFatura(viraMes, dia(12, 26)))
+    }
+
+    @Test fun parcelasSomamOTotalExato() {
+        val base = Lancamento(0, Tipo.DESPESA_CARTAO, 10_000, "TV", dia(12, 1), cartaoId = 1)
+        val p = Calculos.parcelar(base, 3, 50)
+        assertEquals(3, p.size)
+        assertEquals(10_000L, p.sumOf { it.valor })
+        assertEquals(listOf(3334L, 3333L, 3333L), p.map { it.valor })
+        assertEquals(listOf(dia(12, 1), dia(1, 1, 2027), dia(2, 1, 2027)), p.map { it.data })
+        assertTrue(p.all { it.grupo == 50L && it.parcelas == 3 })
+        assertEquals(listOf(50L, 51L, 52L), p.map { it.id })
+    }
+
+    @Test fun saldoSoContaOQueFoiPago() {
+        val r = repo()
+        val banco = r.dados.contas[1]
+        val carteira = r.dados.contas[0]
+        r.salvarConta(banco.copy(saldoInicial = 100_000))
+        r.adicionar(Lancamento(0, Tipo.RECEITA, 500_000, "Salário", dia(12, 5), contaId = banco.id))
+        r.adicionar(Lancamento(0, Tipo.DESPESA, 120_000, "Aluguel", dia(12, 10), contaId = banco.id))
+        r.adicionar(Lancamento(0, Tipo.DESPESA, 30_000, "Luz", dia(12, 20), contaId = banco.id, pago = false))
+        r.adicionar(Lancamento(0, Tipo.TRANSFERENCIA, 10_000, "", dia(12, 11), contaId = banco.id, contaDestinoId = carteira.id))
+        val d = r.dados
+        assertEquals(470_000L, Calculos.saldoConta(d, d.conta(banco.id)!!))
+        assertEquals(10_000L, Calculos.saldoConta(d, d.conta(carteira.id)!!))
+        assertEquals(480_000L, Calculos.saldoTotal(d))
+        // Antes do salário
+        assertEquals(100_000L, Calculos.saldoTotal(d, dia(12, 4)))
+
+        val res = Calculos.resumo(d, YearMonth.of(2026, 12))
+        assertEquals(500_000L, res.receitas)
+        assertEquals(150_000L, res.despesas)
+        assertEquals(30_000L, res.despesasPendentes)
+        assertEquals(450_000L, res.previsto) // 480.000 - 30.000 da luz
+        assertEquals(1, Calculos.aPagar(d, YearMonth.of(2026, 12)).size)
+    }
+
+    @Test fun cartaoSoSaiDaContaQuandoPagaAFatura() {
+        val r = repo()
+        r.salvarCartao(nubank.copy(id = 0))
+        val c = r.dados.cartoes.first()
+        val banco = r.dados.contas[1]
+        r.adicionar(Lancamento(0, Tipo.DESPESA_CARTAO, 60_000, "Mercado", dia(12, 1), cartaoId = c.id, categoriaId = r.dados.categorias[1].id))
+        r.adicionar(Lancamento(0, Tipo.DESPESA_CARTAO, 30_000, "Tênis", dia(12, 8), cartaoId = c.id), parcelas = 3)
+        val dez = YearMonth.of(2026, 12)
+        val jan = YearMonth.of(2027, 1)
+        assertEquals(60_000L, Calculos.totalFatura(r.dados, c, dez))
+        assertEquals(10_000L, Calculos.totalFatura(r.dados, c, jan))
+        assertEquals(90_000L, Calculos.limiteUsado(r.dados, c))
+        assertEquals(210_000L, Calculos.limiteDisponivel(r.dados, c))
+        assertEquals(0L, Calculos.saldoTotal(r.dados))
+
+        // Paga parte da fatura de dezembro
+        r.pagarFatura(c, dez, 20_000, banco.id, dia(12, 12))
+        assertEquals(40_000L, Calculos.faltaPagarFatura(r.dados, c, dez))
+        assertEquals(-20_000L, Calculos.saldoTotal(r.dados))
+        r.pagarFatura(c, dez, 40_000, banco.id, dia(12, 12))
+        assertEquals(0L, Calculos.faltaPagarFatura(r.dados, c, dez))
+        assertEquals(30_000L, Calculos.limiteUsado(r.dados, c))
+
+        // Gastos por categoria contam a compra no cartão pelo mês da compra
+        val g = Calculos.gastosPorCategoria(r.dados, dez)
+        assertEquals(70_000L, g.sumOf { it.second })
+        // Pagamento de fatura não é despesa (senão contaria duas vezes)
+        assertEquals(0L, Calculos.resumo(r.dados, dez).despesas)
+        assertEquals(60_000L, Calculos.resumo(r.dados, dez).cartao)
+    }
+
+    @Test fun excluirParcelas() {
+        val r = repo()
+        r.salvarCartao(nubank.copy(id = 0))
+        val c = r.dados.cartoes.first()
+        r.adicionar(Lancamento(0, Tipo.DESPESA_CARTAO, 30_000, "Tênis", dia(12, 1), cartaoId = c.id), parcelas = 3)
+        val primeira = r.dados.lancamentos.first { it.parcela == 1 }
+        r.excluir(primeira)
+        assertEquals(2, r.dados.lancamentos.size)
+        r.excluir(r.dados.lancamentos.first(), todasAsParcelas = true)
+        assertEquals(0, r.dados.lancamentos.size)
+    }
+
+    @Test fun contasFixasLancamTodoMesSemDuplicar() {
+        val r = repo()
+        r.salvarFixa(ContaFixa(0, "Aluguel", 150_000, 31, true, null, r.dados.contas[1].id, YearMonth.of(2026, 10)))
+        // Outubro, novembro e dezembro (mês atual)
+        assertEquals(3, r.dados.lancamentos.size)
+        assertTrue(r.dados.lancamentos.all { !it.pago && it.fixaId != null })
+        assertEquals(dia(11, 30), r.dados.lancamentos[1].data) // dia 31 vira o último dia do mês
+        // Abrir de novo não duplica
+        r.garantirFixas(YearMonth.of(2026, 12))
+        assertEquals(3, r.dados.lancamentos.size)
+        // Olhar o mês seguinte lança ele
+        r.garantirFixas(YearMonth.of(2027, 1))
+        assertEquals(4, r.dados.lancamentos.size)
+        // Apagar um mês não faz ele voltar
+        r.excluir(r.dados.lancamentos.first())
+        r.garantirFixas(YearMonth.of(2027, 1))
+        assertEquals(3, r.dados.lancamentos.size)
+        // Excluir a fixa apaga só os não pagos
+        r.marcarPago(r.dados.lancamentos.first(), true)
+        r.excluirFixa(r.dados.fixas.first())
+        assertEquals(1, r.dados.lancamentos.size)
+        assertTrue(r.dados.lancamentos.first().pago)
+    }
+
+    @Test fun lancamentoRecorrente() {
+        val r = repo()
+        r.adicionarRecorrente(Lancamento(0, Tipo.DESPESA, 9_990, "Internet", dia(11, 15), contaId = r.dados.contas[1].id, pago = true))
+        // Novembro (o digitado) e dezembro (lançado pela fixa)
+        assertEquals(2, r.dados.lancamentos.size)
+        assertEquals(1, r.dados.fixas.size)
+        assertTrue(r.dados.lancamentos.first { it.data == dia(11, 15) }.pago)
+        assertFalse(r.dados.lancamentos.first { it.data == dia(12, 15) }.pago)
+    }
+
+    @Test fun backupIdaEVolta() {
+        val r = repo()
+        r.salvarCartao(nubank.copy(id = 0))
+        r.adicionar(Lancamento(0, Tipo.DESPESA_CARTAO, 30_000, "Tênis \"top\"", dia(12, 1), cartaoId = r.dados.cartoes.first().id), parcelas = 2)
+        r.pagarFatura(r.dados.cartoes.first(), YearMonth.of(2026, 12), 15_000, r.dados.contas[0].id, dia(12, 12))
+        r.salvarMeta(Meta(0, "Viagem", 500_000, 100_000, dia(6, 30, 2027)))
+        r.salvarOrcamento(r.dados.categorias[0].id, 80_000)
+        r.salvarFixa(ContaFixa(0, "Luz", 20_000, 10, true, null, null, YearMonth.of(2026, 12)))
+        val texto = r.exportar()
+        val outro = repo()
+        outro.importar(texto)
+        assertEquals(r.dados, outro.dados)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun backupDeOutroAppNaoEntra() {
+        repo().importar("{\"app\":\"outro\"}")
+    }
+
+    @Test fun gravaEmCadaMudancaEReabre() {
+        val mem = ArmazenamentoMemoria()
+        val r = Repositorio(mem) { hoje }
+        r.adicionar(Lancamento(0, Tipo.RECEITA, 1_000, "Pix", hoje, contaId = r.dados.contas[0].id))
+        val reaberto = Repositorio(mem) { hoje }
+        assertEquals(1, reaberto.dados.lancamentos.size)
+        assertEquals(r.dados, reaberto.dados)
+    }
+
+    @Test fun metaPorMes() {
+        val m = Meta(1, "Sofá", 300_000, 60_000, dia(5, 31, 2027))
+        // dez, jan, fev, mar, abr, mai = 6 meses para juntar 240.000
+        assertEquals(40_000L, Calculos.porMesParaMeta(m, hoje))
+        assertEquals(0.2f, Calculos.progressoMeta(m), 0.001f)
+    }
+
+    @Test fun formatoMoeda() {
+        assertEquals("R$ 1.234,56", Formato.moeda(123_456).replace('\u00A0', ' '))
+        assertEquals("-R$ 0,05", Formato.moeda(-5))
+        assertEquals(123_450L, Formato.lerValor("1.234,5"))
+    }
+}

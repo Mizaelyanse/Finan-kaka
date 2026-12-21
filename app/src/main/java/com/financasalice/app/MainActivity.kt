@@ -1,0 +1,251 @@
+package com.financasalice.app
+
+import android.content.Context
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import java.time.YearMonth
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+        )
+        setContent {
+            TemaAlice {
+                val primeiraVez = rememberSaveable { !Abertura.jaVista(this) }
+                var abertura by rememberSaveable { mutableStateOf(true) }
+                if (abertura) {
+                    AberturaApp(primeiraVez) { Abertura.marcarVista(this); abertura = false }
+                } else {
+                    App()
+                    VerificarAtualizacao()
+                }
+            }
+        }
+    }
+}
+
+enum class Aba(val rotulo: String, val icone: ImageVector) {
+    Principal("Principal", Icons.Filled.Home),
+    Lancamentos("Transações", Icons.Filled.List),
+    Planejamento("Planejamento", Icons.Filled.DateRange),
+    Mais("Mais", Icons.Filled.MoreVert),
+}
+
+/** Preferências pequenas (esconder valores). */
+object Preferencias {
+    private fun p(ctx: Context) = ctx.getSharedPreferences("preferencias", Context.MODE_PRIVATE)
+    fun oculto(ctx: Context) = p(ctx).getBoolean("oculto", false)
+    fun salvarOculto(ctx: Context, v: Boolean) = p(ctx).edit().putBoolean("oculto", v).apply()
+}
+
+/** Telas internas, abertas por cima das abas. */
+object Sub {
+    const val CONTAS = "contas"
+    const val CARTOES = "cartoes"
+    const val CATEGORIAS = "categorias"
+    const val FIXAS = "fixas"
+    const val BACKUP = "backup"
+    const val RELATORIO = "relatorio"
+    const val SOBRE = "sobre"
+    const val METAS = "metas"
+    const val GRAFICOS = "graficos"
+    const val CALENDARIO = "calendario"
+    fun fatura(cartaoId: Long, mes: YearMonth) = "fatura:$cartaoId:$mes"
+}
+
+@Composable
+fun App() {
+    val ctx = LocalContext.current
+    val repo = remember { Repositorio.doApp(ctx) }
+    var aba by rememberSaveable { mutableStateOf(Aba.Principal) }
+    var mesTexto by rememberSaveable { mutableStateOf(YearMonth.now().toString()) }
+    val mes = YearMonth.parse(mesTexto)
+    var oculto by rememberSaveable { mutableStateOf(Preferencias.oculto(ctx)) }
+    var sub by rememberSaveable { mutableStateOf<String?>(null) }
+    // Formulário: tipo novo ou id do lançamento sendo editado
+    var formTipo by rememberSaveable { mutableStateOf<Tipo?>(null) }
+    var formId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var menuAberto by rememberSaveable { mutableStateOf(false) }
+    var novaConta by rememberSaveable { mutableStateOf(false) }
+    var grupoMais by rememberSaveable { mutableStateOf(GrupoMais.Gerenciar) }
+
+    val mudarMes: (YearMonth) -> Unit = { mesTexto = it.toString(); repo.garantirFixas(it) }
+    val abrirLancamento: (Lancamento) -> Unit = { formId = it.id; formTipo = it.tipo }
+    val novo: (Tipo) -> Unit = { formId = null; formTipo = it; menuAberto = false }
+    val trocarOculto = { oculto = !oculto; Preferencias.salvarOculto(ctx, oculto) }
+
+    // Formulário por cima de tudo
+    val ft = formTipo
+    if (ft != null) {
+        BackHandler { formTipo = null; formId = null }
+        val existente = formId?.let { id -> repo.dados.lancamentos.firstOrNull { it.id == id } }
+        FormLancamento(repo, ft, existente, mesPadrao = mes) { formTipo = null; formId = null }
+        return
+    }
+
+    val s = sub
+    if (s != null) {
+        BackHandler { sub = null }
+        val voltar = { sub = null }
+        when {
+            s == Sub.CONTAS -> TelaContas(repo, oculto, voltar)
+            s == Sub.CARTOES -> TelaCartoes(repo, mes, oculto, voltar) { c, m -> sub = Sub.fatura(c.id, m) }
+            s.startsWith("fatura:") -> {
+                val partes = s.split(":")
+                val cartao = repo.dados.cartao(partes[1].toLong())
+                if (cartao == null) sub = null
+                else TelaFatura(repo, cartao, YearMonth.parse(partes[2]), oculto, { sub = Sub.CARTOES }, abrirLancamento) { m -> sub = Sub.fatura(cartao.id, m) }
+            }
+            s == Sub.CATEGORIAS -> TelaCategorias(repo, voltar)
+            s == Sub.FIXAS -> TelaFixas(repo, voltar)
+            s == Sub.BACKUP -> TelaBackup(repo, voltar)
+            s == Sub.RELATORIO -> TelaRelatorio(repo, mes, oculto, voltar)
+            s == Sub.SOBRE -> TelaSobre(voltar)
+            s == Sub.METAS -> TelaMetas(repo, oculto, voltar)
+            s == Sub.GRAFICOS -> TelaGraficos(repo, mes, mudarMes, oculto, voltar)
+            s == Sub.CALENDARIO -> TelaCalendario(repo, mes, mudarMes, oculto, voltar, abrirLancamento)
+            else -> sub = null
+        }
+        return
+    }
+
+    if (menuAberto) BackHandler { menuAberto = false }
+    else if (aba != Aba.Principal) BackHandler { aba = Aba.Principal }
+
+    Box(Modifier.fillMaxSize().background(Cores.Fundo)) {
+        Column(Modifier.fillMaxSize()) {
+            Box(Modifier.weight(1f)) {
+                when (aba) {
+                    Aba.Principal -> TelaPrincipal(repo, mes, mudarMes, oculto, trocarOculto, abrirLancamento, { sub = it }, { aba = Aba.Lancamentos }, { novaConta = true })
+                    Aba.Lancamentos -> TelaLancamentos(repo, mes, mudarMes, oculto, abrirLancamento)
+                    Aba.Planejamento -> TelaPlanejamento(repo, mes, mudarMes, oculto) { sub = it }
+                    Aba.Mais -> TelaMais(grupoMais, { grupoMais = it }) { sub = it }
+                }
+            }
+            BarraAbas(aba) { aba = it; menuAberto = false }
+        }
+        MenuMais(menuAberto, { menuAberto = it }, novo)
+    }
+    if (novaConta) EditarConta(null, { novaConta = false }) { repo.salvarConta(it); novaConta = false }
+}
+
+@Composable
+private fun BarraAbas(aba: Aba, escolher: (Aba) -> Unit) {
+    Column(Modifier.fillMaxWidth().background(Cores.Preto)) {
+        Row(Modifier.fillMaxWidth().navigationBarsPadding().height(68.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Aba.entries.forEachIndexed { i, a ->
+                if (i == 2) Spacer(Modifier.width(76.dp)) // lugar do botão +
+                val sel = a == aba
+                Column(
+                    Modifier.weight(1f).clip(RoundedCornerShape(22.dp)).background(if (sel) Cores.PretoSuave else Color.Transparent)
+                        .clickable { escolher(a) }.padding(vertical = 7.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Icon(a.icone, contentDescription = null, tint = if (sel) Color.White else Cores.TextoNoPreto, modifier = Modifier.size(22.dp))
+                    Text(a.rotulo, fontSize = 11.sp, color = if (sel) Color.White else Cores.TextoNoPreto, fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+/** Botão + no meio da barra. Aberto: Receita, Despesa, Despesa cartão e Transferência em leque. */
+@Composable
+private fun MenuMais(aberto: Boolean, mudar: (Boolean) -> Unit, novo: (Tipo) -> Unit) {
+    val giro by animateFloatAsState(if (aberto) 45f else 0f, label = "giro")
+    Box(Modifier.fillMaxSize()) {
+        AnimatedVisibility(aberto, enter = fadeIn(), exit = fadeOut()) {
+            Box(
+                Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.78f))
+                    .clickable(remember { MutableInteractionSource() }, null) { mudar(false) },
+            )
+        }
+        Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding()) {
+            AnimatedVisibility(aberto, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.BottomCenter)) {
+                // Leque em arco em volta do botão +
+                Box(Modifier.width(370.dp).height(260.dp)) {
+                    ItemLeque("Transferência", Tipo.TRANSFERENCIA, Modifier.offset(3.dp, 120.dp)) { novo(Tipo.TRANSFERENCIA) }
+                    ItemLeque("Receita", Tipo.RECEITA, Modifier.offset(76.dp, 41.dp)) { novo(Tipo.RECEITA) }
+                    ItemLeque("Despesa cartão", Tipo.DESPESA_CARTAO, Modifier.offset(194.dp, 41.dp)) { novo(Tipo.DESPESA_CARTAO) }
+                    ItemLeque("Despesa", Tipo.DESPESA, Modifier.offset(267.dp, 120.dp)) { novo(Tipo.DESPESA) }
+                }
+            }
+            Box(
+                Modifier.align(Alignment.BottomCenter).padding(bottom = 30.dp).size(64.dp).clip(CircleShape).background(Color.White)
+                    .border(4.dp, Cores.Preto, CircleShape).clickable { mudar(!aberto) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Filled.Add, contentDescription = if (aberto) "Fechar" else "Novo lançamento", tint = Color.Black, modifier = Modifier.size(32.dp).rotate(giro))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ItemLeque(texto: String, tipo: Tipo, modifier: Modifier, tocar: () -> Unit) {
+    Column(modifier.width(100.dp).clickable(onClick = tocar), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            Modifier.size(60.dp).clip(CircleShape).background(Cores.CartaoAlto).border(1.dp, Cores.Borda, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) { IconeTipo(tipo, 46.dp) }
+        Spacer(Modifier.height(6.dp))
+        Text(texto, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+    }
+}
