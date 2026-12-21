@@ -175,6 +175,14 @@ object Calculos {
         }
     }
 
+    /** Nível da bronca: 0 dentro do limite, 1 passou, 2 passou 50% acima, 3 o dobro ou mais. */
+    fun nivelBronca(gasto: Centavos, limite: Centavos): Int = when {
+        limite <= 0 || gasto <= limite -> 0
+        gasto >= limite * 2 -> 3
+        gasto * 2 >= limite * 3 -> 2
+        else -> 1
+    }
+
     /** Bronca a mostrar depois de salvar [l]: a categoria dele passou do limite no mês? */
     fun broncaPara(d: Dados, l: Lancamento): AvisoGato? {
         if (l.tipo != Tipo.DESPESA && l.tipo != Tipo.DESPESA_CARTAO) return null

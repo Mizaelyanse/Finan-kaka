@@ -110,6 +110,17 @@ class CalculosTest {
         assertEquals(-10_000L - 7_000L, res.previsto)
     }
 
+    @Test fun nivelDaBronca() {
+        assertEquals(0, Calculos.nivelBronca(30_000, 30_000))
+        assertEquals(1, Calculos.nivelBronca(30_001, 30_000))
+        assertEquals(1, Calculos.nivelBronca(44_999, 30_000))
+        assertEquals(2, Calculos.nivelBronca(45_000, 30_000))
+        assertEquals(3, Calculos.nivelBronca(60_000, 30_000))
+        assertTrue(fraseGatinho("Alimentação", 3).contains("rola"))
+        assertTrue(fraseGatinho("Pets", 2).isNotBlank())
+        assertTrue(fraseGatinho("Saúde", 3).contains("saúde"))
+    }
+
     @Test fun broncaDoGatinho() {
         val r = repo()
         val comida = r.dados.categorias.first { it.nome == "Alimentação" }

@@ -94,10 +94,11 @@ object Preferencias {
     fun oculto(ctx: Context) = p(ctx).getBoolean("oculto", false)
     fun salvarOculto(ctx: Context, v: Boolean) = p(ctx).edit().putBoolean("oculto", v).apply()
 
-    // A bronca do gatinho aparece uma vez por categoria por mês
-    private fun chave(categoriaId: Long, mes: YearMonth) = "bronca_${categoriaId}_$mes"
-    fun jaBrigou(ctx: Context, categoriaId: Long, mes: YearMonth) = p(ctx).getBoolean(chave(categoriaId, mes), false)
-    fun marcarBronca(ctx: Context, categoriaId: Long, mes: YearMonth) = p(ctx).edit().putBoolean(chave(categoriaId, mes), true).apply()
+    // Cada nível da bronca aparece uma vez por categoria por mês
+    private fun chave(categoriaId: Long, mes: YearMonth, nivel: Int) = "bronca_${categoriaId}_$mes" + if (nivel > 1) "_n$nivel" else ""
+    fun jaBrigou(ctx: Context, categoriaId: Long, mes: YearMonth, nivel: Int) = p(ctx).getBoolean(chave(categoriaId, mes, nivel), false)
+    fun marcarBronca(ctx: Context, categoriaId: Long, mes: YearMonth, ate: Int) =
+        p(ctx).edit().apply { (1..ate).forEach { putBoolean(chave(categoriaId, mes, it), true) } }.apply()
 }
 
 /** Telas internas, abertas por cima das abas. */
@@ -136,14 +137,17 @@ fun App() {
         val p = ctx.getSharedPreferences("preferencias", Context.MODE_PRIVATE)
         if (!p.getBoolean("avisos_v6", false)) { repo.completarAvisosPadrao(); p.edit().putBoolean("avisos_v6", true).apply() }
     }
-    // Bronca do gatinho a mostrar: "categoriaId:mês"
+    // Bronca do gatinho a mostrar: "categoriaId:mês:nível"
     var bronca by rememberSaveable { mutableStateOf<String?>(null) }
     bronca?.let { b ->
-        val (cat, m) = b.split(":").let { it[0].toLong() to YearMonth.parse(it[1]) }
+        val partes = b.split(":")
+        val cat = partes[0].toLong()
+        val m = YearMonth.parse(partes[1])
+        val nivel = partes.getOrNull(2)?.toIntOrNull() ?: 1
         val aviso = repo.dados.avisos.firstOrNull { it.categoriaId == cat }
         val categoria = repo.dados.categoria(cat)
         if (aviso != null && categoria != null) {
-            PopupGatinho(categoria, Calculos.gastoNaCategoria(repo.dados, cat, m), aviso.limite) { bronca = null }
+            PopupGatinho(categoria, Calculos.gastoNaCategoria(repo.dados, cat, m), aviso.limite, nivel) { bronca = null }
         } else bronca = null
     }
 
@@ -160,9 +164,10 @@ fun App() {
         FormLancamento(repo, ft, existente, mesPadrao = mes, salvo = { l ->
             val aviso = Calculos.broncaPara(repo.dados, l)
             val m = YearMonth.from(l.data)
-            if (aviso != null && !Preferencias.jaBrigou(ctx, aviso.categoriaId, m)) {
-                Preferencias.marcarBronca(ctx, aviso.categoriaId, m)
-                bronca = "${aviso.categoriaId}:$m"
+            val nivel = aviso?.let { Calculos.nivelBronca(Calculos.gastoNaCategoria(repo.dados, it.categoriaId, m), it.limite) } ?: 0
+            if (aviso != null && nivel > 0 && !Preferencias.jaBrigou(ctx, aviso.categoriaId, m, nivel)) {
+                Preferencias.marcarBronca(ctx, aviso.categoriaId, m, nivel)
+                bronca = "${aviso.categoriaId}:$m:$nivel"
             }
         }) { formTipo = null; formId = null }
         return
