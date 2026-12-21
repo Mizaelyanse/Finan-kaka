@@ -110,6 +110,24 @@ class CalculosTest {
         assertEquals(-10_000L - 7_000L, res.previsto)
     }
 
+    @Test fun broncaDoGatinho() {
+        val r = repo()
+        val comida = r.dados.categorias.first { it.nome == "Alimentação" }
+        assertEquals(30_000L, r.dados.avisos.single { it.categoriaId == comida.id }.limite)
+        val l1 = Lancamento(0, Tipo.DESPESA, 25_000, "iFood", dia(12, 3), comida.id, r.dados.contas[0].id)
+        r.adicionar(l1)
+        assertEquals(null, Calculos.broncaPara(r.dados, l1))
+        val l2 = l1.copy(valor = 6_000, data = dia(12, 4))
+        r.adicionar(l2)
+        assertEquals(comida.id, Calculos.broncaPara(r.dados, l2)?.categoriaId)
+        // Desligada: sem bronca
+        r.salvarAviso(r.dados.avisos.first().copy(ativo = false))
+        assertEquals(null, Calculos.broncaPara(r.dados, l2))
+        // Backup antigo (sem "avisos") ganha a regra padrão
+        val antigo = Json.escrever(r.dados.copy(avisos = emptyList())).replace(",\"avisos\":[]", "")
+        assertEquals(1, Json.ler(antigo).avisos.size)
+    }
+
     @Test fun excluirParcelas() {
         val r = repo()
         r.salvarCartao(nubank.copy(id = 0))

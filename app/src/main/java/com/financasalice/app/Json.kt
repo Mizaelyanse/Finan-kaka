@@ -40,12 +40,13 @@ object Json {
                 .talvez("prazo", m.prazo?.toString())
         })
         put("orcamentos", arr(d.orcamentos) { o -> JSONObject().put("categoriaId", o.categoriaId).put("limite", o.limite) })
+        put("avisos", arr(d.avisos) { a -> JSONObject().put("categoriaId", a.categoriaId).put("limite", a.limite).put("ativo", a.ativo) })
     }.toString()
 
     fun ler(texto: String): Dados {
         val o = JSONObject(texto)
         require(o.optString("app") == "financas-alice") { "Este arquivo não é um backup do Finanças Alice." }
-        return Dados(
+        val dados = Dados(
             proximoId = o.getLong("proximoId"),
             contas = lista(o, "contas") { Conta(it.getLong("id"), it.getString("nome"), it.optLong("saldoInicial"), it.optBoolean("arquivada")) },
             cartoes = lista(o, "cartoes") {
@@ -87,7 +88,10 @@ object Json {
                     it.textoOuNulo("prazo")?.let(LocalDate::parse))
             },
             orcamentos = lista(o, "orcamentos") { Orcamento(it.getLong("categoriaId"), it.getLong("limite")) },
+            avisos = lista(o, "avisos") { AvisoGato(it.getLong("categoriaId"), it.getLong("limite"), it.optBoolean("ativo", true)) },
         )
+        // Dados de antes da bronca do gatinho existir: ganham a regra padrão
+        return if (o.has("avisos")) dados else dados.comAvisosPadrao()
     }
 
     private fun <T> arr(l: List<T>, f: (T) -> JSONObject) = JSONArray().apply { l.forEach { put(f(it)) } }

@@ -175,6 +175,14 @@ object Calculos {
         }
     }
 
+    /** Bronca a mostrar depois de salvar [l]: a categoria dele passou do limite no mês? */
+    fun broncaPara(d: Dados, l: Lancamento): AvisoGato? {
+        if (l.tipo != Tipo.DESPESA && l.tipo != Tipo.DESPESA_CARTAO) return null
+        val cat = l.categoriaId ?: return null
+        val aviso = d.avisos.firstOrNull { it.categoriaId == cat && it.ativo } ?: return null
+        return aviso.takeIf { gastoNaCategoria(d, cat, YearMonth.from(l.data)) > it.limite }
+    }
+
     fun progressoMeta(m: Meta): Float = if (m.alvo <= 0) 0f else (m.guardado.toFloat() / m.alvo).coerceIn(0f, 1f)
 
     /** Quanto guardar por mês para chegar na meta até o prazo. */

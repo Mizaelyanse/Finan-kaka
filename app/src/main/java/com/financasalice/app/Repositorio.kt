@@ -141,6 +141,7 @@ class Repositorio(private val armazenamento: Armazenamento, private val hoje: ()
             lancamentos = d.lancamentos.map { if (it.categoriaId == c.id) it.copy(categoriaId = null) else it },
             fixas = d.fixas.map { if (it.categoriaId == c.id) it.copy(categoriaId = null) else it },
             orcamentos = d.orcamentos.filterNot { it.categoriaId == c.id },
+            avisos = d.avisos.filterNot { it.categoriaId == c.id },
         )
     }
 
@@ -171,6 +172,10 @@ class Repositorio(private val armazenamento: Armazenamento, private val hoje: ()
         val resto = d.orcamentos.filterNot { it.categoriaId == categoriaId }
         d.copy(orcamentos = if (limite > 0) resto + Orcamento(categoriaId, limite) else resto)
     }
+
+    fun salvarAviso(a: AvisoGato) = mudar { d -> d.copy(avisos = d.avisos.filterNot { it.categoriaId == a.categoriaId } + a) }
+
+    fun excluirAviso(categoriaId: Long) = mudar { d -> d.copy(avisos = d.avisos.filterNot { it.categoriaId == categoriaId }) }
 
     // ---------------- Backup ----------------
 

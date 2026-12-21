@@ -78,6 +78,9 @@ data class Meta(
     val prazo: LocalDate? = null,
 )
 
+/** Bronca do gatinho: passou de [limite] na categoria no mês, aparece o pop-up. */
+data class AvisoGato(val categoriaId: Long, val limite: Centavos, val ativo: Boolean = true)
+
 /** Limite de gasto por categoria, todo mês. */
 data class Orcamento(val categoriaId: Long, val limite: Centavos)
 
@@ -89,11 +92,18 @@ data class Dados(
     val fixas: List<ContaFixa> = emptyList(),
     val metas: List<Meta> = emptyList(),
     val orcamentos: List<Orcamento> = emptyList(),
+    val avisos: List<AvisoGato> = emptyList(),
     val proximoId: Long = 1,
 ) {
     fun conta(id: Long?) = contas.firstOrNull { it.id == id }
     fun cartao(id: Long?) = cartoes.firstOrNull { it.id == id }
     fun categoria(id: Long?) = categorias.firstOrNull { it.id == id }
+
+    /** Bronca padrão: comida (Alimentação) acima de R$ 300 no mês. */
+    fun comAvisosPadrao(): Dados {
+        val comida = categorias.firstOrNull { it.despesa && it.nome == "Alimentação" } ?: return this
+        return copy(avisos = listOf(AvisoGato(comida.id, 30_000)))
+    }
 
     companion object {
         /** Primeira abertura: contas e categorias prontas para usar. */
@@ -112,7 +122,7 @@ data class Dados(
             )
             val categorias = desp.map { Categoria(id++, it.first, true, it.second) } +
                 rec.map { Categoria(id++, it.first, false, it.second) }
-            return Dados(contas = contas, categorias = categorias, proximoId = id)
+            return Dados(contas = contas, categorias = categorias, proximoId = id).comAvisosPadrao()
         }
     }
 }

@@ -76,6 +76,7 @@ fun TelaMais(grupo: GrupoMais, mudarGrupo: (GrupoMais) -> Unit, abrir: (String) 
                     ItemMenuMais("◎", "Metas", "Objetivos para juntar dinheiro") { abrir(Sub.METAS) }
                     ItemMenuMais("◆", "Categorias", "Nomes e cores") { abrir(Sub.CATEGORIAS) }
                     ItemMenuMais("↻", "Contas fixas", "Aluguel, luz, salário: lançados todo mês") { abrir(Sub.FIXAS) }
+                    ItemMenuMais("◕", "Bronca do gatinho", "Pop-up quando gastar demais numa categoria") { abrir(Sub.GATINHO) }
                     ItemMenuMais("⇩", "Backup e restaurar", "Guardar uma cópia dos dados") { abrir(Sub.BACKUP) }
                     ItemMenuMais("⇧", "Exportar planilha", "Excel / Google Planilhas", ultimo = true) { abrir(Sub.BACKUP) }
                 }

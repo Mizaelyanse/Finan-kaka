@@ -119,6 +119,13 @@ class PrintsTest {
         print("02_abertura_alice")
     }
 
+    @Test fun gatinho() {
+        tela.mainClock.autoAdvance = false
+        val c = Categoria(1, "Alimentação", true, 0xFFC9A66B)
+        tela.setContent { TemaAlice { PopupGatinho(c, 34_250, 30_000) {} } }
+        print("14_bronca_gatinho")
+    }
+
     @Test fun telas() {
         abrir()
         print("03_principal")

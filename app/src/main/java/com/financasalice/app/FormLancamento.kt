@@ -50,7 +50,7 @@ private val tiposEscolha = listOf(Tipo.DESPESA, Tipo.RECEITA, Tipo.DESPESA_CARTA
 /** Criar ou editar receita, despesa, despesa no cartão, transferência ou pagamento de fatura. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun FormLancamento(repo: Repositorio, tipoInicial: Tipo, existente: Lancamento?, mesPadrao: YearMonth, fechar: () -> Unit) {
+fun FormLancamento(repo: Repositorio, tipoInicial: Tipo, existente: Lancamento?, mesPadrao: YearMonth, salvo: (Lancamento) -> Unit = {}, fechar: () -> Unit) {
     val d = repo.dados
     val hoje = LocalDate.now()
     val dataPadrao = if (mesPadrao == YearMonth.from(hoje)) hoje else mesPadrao.atDay(hoje.dayOfMonth.coerceAtMost(mesPadrao.lengthOfMonth()))
@@ -110,6 +110,7 @@ fun FormLancamento(repo: Repositorio, tipoInicial: Tipo, existente: Lancamento?,
             repetir && (tipo == Tipo.RECEITA || tipo == Tipo.DESPESA) -> repo.adicionarRecorrente(base)
             else -> repo.adicionar(base, if (tipo == Tipo.DESPESA_CARTAO) parcelas else 1)
         }
+        salvo(base)
         fechar()
     }
 

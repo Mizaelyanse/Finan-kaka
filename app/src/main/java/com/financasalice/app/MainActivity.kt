@@ -92,6 +92,11 @@ object Preferencias {
     private fun p(ctx: Context) = ctx.getSharedPreferences("preferencias", Context.MODE_PRIVATE)
     fun oculto(ctx: Context) = p(ctx).getBoolean("oculto", false)
     fun salvarOculto(ctx: Context, v: Boolean) = p(ctx).edit().putBoolean("oculto", v).apply()
+
+    // A bronca do gatinho aparece uma vez por categoria por mês
+    private fun chave(categoriaId: Long, mes: YearMonth) = "bronca_${categoriaId}_$mes"
+    fun jaBrigou(ctx: Context, categoriaId: Long, mes: YearMonth) = p(ctx).getBoolean(chave(categoriaId, mes), false)
+    fun marcarBronca(ctx: Context, categoriaId: Long, mes: YearMonth) = p(ctx).edit().putBoolean(chave(categoriaId, mes), true).apply()
 }
 
 /** Telas internas, abertas por cima das abas. */
@@ -104,6 +109,7 @@ object Sub {
     const val RELATORIO = "relatorio"
     const val SOBRE = "sobre"
     const val METAS = "metas"
+    const val GATINHO = "gatinho"
     const val GRAFICOS = "graficos"
     const val CALENDARIO = "calendario"
     fun fatura(cartaoId: Long, mes: YearMonth) = "fatura:$cartaoId:$mes"
@@ -124,6 +130,16 @@ fun App() {
     var menuAberto by rememberSaveable { mutableStateOf(false) }
     var novaConta by rememberSaveable { mutableStateOf(false) }
     var grupoMais by rememberSaveable { mutableStateOf(GrupoMais.Gerenciar) }
+    // Bronca do gatinho a mostrar: "categoriaId:mês"
+    var bronca by rememberSaveable { mutableStateOf<String?>(null) }
+    bronca?.let { b ->
+        val (cat, m) = b.split(":").let { it[0].toLong() to YearMonth.parse(it[1]) }
+        val aviso = repo.dados.avisos.firstOrNull { it.categoriaId == cat }
+        val categoria = repo.dados.categoria(cat)
+        if (aviso != null && categoria != null) {
+            PopupGatinho(categoria, Calculos.gastoNaCategoria(repo.dados, cat, m), aviso.limite) { bronca = null }
+        } else bronca = null
+    }
 
     val mudarMes: (YearMonth) -> Unit = { mesTexto = it.toString(); repo.garantirFixas(it) }
     val abrirLancamento: (Lancamento) -> Unit = { formId = it.id; formTipo = it.tipo }
@@ -135,7 +151,14 @@ fun App() {
     if (ft != null) {
         BackHandler { formTipo = null; formId = null }
         val existente = formId?.let { id -> repo.dados.lancamentos.firstOrNull { it.id == id } }
-        FormLancamento(repo, ft, existente, mesPadrao = mes) { formTipo = null; formId = null }
+        FormLancamento(repo, ft, existente, mesPadrao = mes, salvo = { l ->
+            val aviso = Calculos.broncaPara(repo.dados, l)
+            val m = YearMonth.from(l.data)
+            if (aviso != null && !Preferencias.jaBrigou(ctx, aviso.categoriaId, m)) {
+                Preferencias.marcarBronca(ctx, aviso.categoriaId, m)
+                bronca = "${aviso.categoriaId}:$m"
+            }
+        }) { formTipo = null; formId = null }
         return
     }
 
@@ -158,6 +181,7 @@ fun App() {
             s == Sub.RELATORIO -> TelaRelatorio(repo, mes, oculto, voltar)
             s == Sub.SOBRE -> TelaSobre(voltar)
             s == Sub.METAS -> TelaMetas(repo, oculto, voltar)
+            s == Sub.GATINHO -> TelaGatinho(repo, voltar)
             s == Sub.GRAFICOS -> TelaGraficos(repo, mes, mudarMes, oculto, voltar)
             s == Sub.CALENDARIO -> TelaCalendario(repo, mes, mudarMes, oculto, voltar, abrirLancamento)
             else -> sub = null
