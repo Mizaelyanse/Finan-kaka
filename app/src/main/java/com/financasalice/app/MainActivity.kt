@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -130,6 +131,11 @@ fun App() {
     var menuAberto by rememberSaveable { mutableStateOf(false) }
     var novaConta by rememberSaveable { mutableStateOf(false) }
     var grupoMais by rememberSaveable { mutableStateOf(GrupoMais.Gerenciar) }
+    // Versão 6: ganha as broncas de transporte e assinaturas (uma vez; se apagar, não voltam)
+    LaunchedEffect(Unit) {
+        val p = ctx.getSharedPreferences("preferencias", Context.MODE_PRIVATE)
+        if (!p.getBoolean("avisos_v6", false)) { repo.completarAvisosPadrao(); p.edit().putBoolean("avisos_v6", true).apply() }
+    }
     // Bronca do gatinho a mostrar: "categoriaId:mês"
     var bronca by rememberSaveable { mutableStateOf<String?>(null) }
     bronca?.let { b ->

@@ -175,6 +175,12 @@ class Repositorio(private val armazenamento: Armazenamento, private val hoje: ()
 
     fun salvarAviso(a: AvisoGato) = mudar { d -> d.copy(avisos = d.avisos.filterNot { it.categoriaId == a.categoriaId } + a) }
 
+    /** Acrescenta as broncas padrão que faltam (sem mexer nas que já existem). */
+    fun completarAvisosPadrao() {
+        val novo = dados.comAvisosPadrao()
+        if (novo != dados) mudar { novo }
+    }
+
     fun excluirAviso(categoriaId: Long) = mudar { d -> d.copy(avisos = d.avisos.filterNot { it.categoriaId == categoriaId }) }
 
     // ---------------- Backup ----------------

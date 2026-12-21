@@ -99,10 +99,14 @@ data class Dados(
     fun cartao(id: Long?) = cartoes.firstOrNull { it.id == id }
     fun categoria(id: Long?) = categorias.firstOrNull { it.id == id }
 
-    /** Bronca padrão: comida (Alimentação) acima de R$ 300 no mês. */
+    /** Broncas padrão: comida acima de R$ 300, transporte acima de R$ 300 e assinaturas acima de R$ 100. */
     fun comAvisosPadrao(): Dados {
-        val comida = categorias.firstOrNull { it.despesa && it.nome == "Alimentação" } ?: return this
-        return copy(avisos = listOf(AvisoGato(comida.id, 30_000)))
+        val padrao = listOf("Alimentação" to 30_000L, "Transporte" to 30_000L, "Assinaturas" to 10_000L)
+        val novos = padrao.mapNotNull { (nome, limite) ->
+            val c = categorias.firstOrNull { it.despesa && it.nome == nome } ?: return@mapNotNull null
+            if (avisos.any { it.categoriaId == c.id }) null else AvisoGato(c.id, limite)
+        }
+        return copy(avisos = avisos + novos)
     }
 
     companion object {

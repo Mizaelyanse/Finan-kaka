@@ -44,11 +44,18 @@ fun fraseGatinho(categoria: String): String = when (categoria.lowercase()) {
     "alimentação", "alimentacao", "comida" -> "Qual é, quer virar uma bola? Diminui aí os gastos com comida, hein!"
     "lazer" -> "Muita diversão pro meu gosto... bora economizar um pouquinho?"
     "compras" -> "De novo comprinhas? Meu sachê também tá caro, sabia?"
-    "assinaturas" -> "Tanta assinatura assim? Você nem assiste tudo isso!"
-    "transporte" -> "Tá rodando demais, hein! Que tal uma caminhada? Faz bem pra barriga."
+    "assinaturas" -> "Tanto streaming e você assiste a mesma série de novo?"
+    "transporte" -> "Tá rodando demais! Que tal uma caminhada? Faz bem pra barriga."
     "mercado" -> "Esse carrinho tá cheio demais! Tem petisco meu aí pelo menos?"
     "pets" -> "Tá gastando comigo? Aí eu deixo passar... mas só dessa vez!"
     else -> "Opa! Esse mês já passou do limite em ${categoria.lowercase()}. Segura a patinha aí!"
+}
+
+/** Qual gatinho aparece em cada categoria. Sem imagem própria: o de óculos. */
+fun imagemGatinho(categoria: String): Int = when (categoria.lowercase()) {
+    "transporte" -> R.drawable.gatinho_moto
+    "assinaturas" -> R.drawable.gatinho_controle
+    else -> R.drawable.gatinho
 }
 
 /** Pop-up da bronca: gatinho gordinho, frase e quanto já foi gasto. */
@@ -59,7 +66,7 @@ fun PopupGatinho(categoria: Categoria, gasto: Centavos, limite: Centavos, fechar
             Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Color.White).padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Gatinho(Modifier.size(190.dp))
+            Gatinho(Modifier.size(190.dp), imagemGatinho(categoria.nome))
             Spacer(Modifier.height(14.dp))
             Text(fraseGatinho(categoria.nome), fontSize = 17.sp, textAlign = TextAlign.Center, color = Cores.Texto, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(14.dp))
@@ -76,9 +83,9 @@ fun PopupGatinho(categoria: Categoria, gasto: Centavos, limite: Centavos, fechar
 
 /** O gatinho gordinho de óculos. */
 @Composable
-fun Gatinho(modifier: Modifier = Modifier) {
+fun Gatinho(modifier: Modifier = Modifier, imagem: Int = R.drawable.gatinho) {
     Image(
-        ImageBitmap.imageResource(R.drawable.gatinho), contentDescription = "Gatinho gordinho de óculos escuros",
+        ImageBitmap.imageResource(imagem), contentDescription = "Gatinho",
         modifier = modifier, contentScale = ContentScale.Fit, filterQuality = FilterQuality.None,
     )
 }
@@ -106,7 +113,7 @@ fun TelaGatinho(repo: Repositorio, voltar: () -> Unit) {
                     val c = d.categoria(a.categoriaId) ?: return@forEach
                     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Bolinha(corCategoria(c), 12.dp)
+                            Gatinho(Modifier.size(44.dp), imagemGatinho(c.nome))
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f).clickable { editando = c }) {
                                 Text(c.nome, fontWeight = FontWeight.SemiBold)

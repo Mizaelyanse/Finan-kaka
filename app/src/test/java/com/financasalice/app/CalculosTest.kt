@@ -125,7 +125,7 @@ class CalculosTest {
         assertEquals(null, Calculos.broncaPara(r.dados, l2))
         // Backup antigo (sem "avisos") ganha a regra padrão
         val antigo = Json.escrever(r.dados.copy(avisos = emptyList())).replace(",\"avisos\":[]", "")
-        assertEquals(1, Json.ler(antigo).avisos.size)
+        assertEquals(3, Json.ler(antigo).avisos.size)
     }
 
     @Test fun excluirParcelas() {

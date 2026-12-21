@@ -126,6 +126,18 @@ class PrintsTest {
         print("14_bronca_gatinho")
     }
 
+    @Test fun gatinhoMoto() {
+        tela.mainClock.autoAdvance = false
+        tela.setContent { TemaAlice { PopupGatinho(Categoria(4, "Transporte", true, 0xFF6C8EBF), 31_800, 30_000) {} } }
+        print("15_bronca_transporte")
+    }
+
+    @Test fun gatinhoControle() {
+        tela.mainClock.autoAdvance = false
+        tela.setContent { TemaAlice { PopupGatinho(Categoria(11, "Assinaturas", true, 0xFF5F7A8C), 12_970, 10_000) {} } }
+        print("16_bronca_assinaturas")
+    }
+
     @Test fun telas() {
         abrir()
         print("03_principal")
