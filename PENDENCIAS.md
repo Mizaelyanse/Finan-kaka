@@ -1,0 +1,19 @@
+# Pendências do Finanças Alice
+
+## Imagens dos gatinhos
+Já no app: óculos (Alimentação e categorias sem imagem própria), moto (Transporte), controle (Assinaturas).
+
+Faltam (mandar a imagem e dizer qual é qual):
+- [ ] Lazer: gato de chapéu de festa, cansado
+- [ ] Compras: gato cheio de sacolas
+- [ ] Mercado: gato dentro do carrinho
+- [ ] Saúde: gato de máscara / termômetro
+- [ ] Contas da casa: gato desligando a luz
+- [ ] Pets: gato fofo, cara de pidão
+- [ ] Nível 2 e 3 de cada gatinho (opcional): ex. tirando os óculos, desmaiado
+- [ ] Gatinhos de elogio: troféu (meta batida), terno (sobrou dinheiro), joinha (fatura em dia), cofrinho
+
+## Ideias para depois
+- [ ] "Gasto evitável" sem IA: reconhecer por palavras (ifood, uber, shopee...),
+      comparar com coisas reais ("R$ 1.200 em fast food = um celular"), card Raio-X na Principal.
+- [ ] Outros avisos: compra grande de uma vez, saldo negativo, conta atrasada, fatura vence amanhã.
