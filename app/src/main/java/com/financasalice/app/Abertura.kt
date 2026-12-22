@@ -8,7 +8,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,10 +15,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -29,7 +26,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -89,18 +85,14 @@ fun AberturaApp(primeiraVez: Boolean, terminou: () -> Unit) {
     }
 }
 
-/** Logo: o gatinho de terno num círculo branco (aparece bem no fundo preto e no modo noturno). */
+/** Logo do Finanças Digital: tinta preta no modo dia, branca no modo noite. */
 @Composable
 fun LogoGato(tamanho: Int) {
-    Box(
-        Modifier.size(tamanho.dp).clip(CircleShape).background(Color.White).border(2.dp, Cores.Borda, CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        Image(
-            painterResource(R.drawable.logo_gato), contentDescription = "Logo Finanças Digital",
-            modifier = Modifier.fillMaxSize().padding((tamanho * 0.1f).dp),
-        )
-    }
+    Image(
+        painterResource(if (Cores.escuro) R.drawable.logo_gato_noite else R.drawable.logo_gato),
+        contentDescription = "Logo Finanças Digital",
+        modifier = Modifier.size(tamanho.dp),
+    )
 }
 
 @Composable
