@@ -78,12 +78,13 @@ class MainActivity : ComponentActivity() {
                     enableEdgeToEdge(statusBarStyle = estilo, navigationBarStyle = estilo)
                 }
                 var boasVindas by rememberSaveable { mutableStateOf(primeiraVez) }
+                var tutorial by rememberSaveable { mutableStateOf(!Tutorial.jaVisto(this)) }
                 if (abertura) {
                     AberturaApp(primeiraVez) { Abertura.marcarVista(this); abertura = false }
                 } else if (boasVindas) {
                     TelaBoasVindas { boasVindas = false }
                 } else {
-                    App()
+                    App(tutorial) { Tutorial.marcarVisto(this); tutorial = false }
                     VerificarAtualizacao()
                 }
             }
@@ -130,7 +131,7 @@ object Sub {
 }
 
 @Composable
-fun App() {
+fun App(tutorial: Boolean = false, fimTutorial: () -> Unit = {}) {
     val ctx = LocalContext.current
     val repo = remember { Repositorio.doApp(ctx) }
     var aba by rememberSaveable { mutableStateOf(Aba.Principal) }
@@ -219,7 +220,7 @@ fun App() {
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f)) {
                 when (aba) {
-                    Aba.Principal -> TelaPrincipal(repo, mes, mudarMes, oculto, trocarOculto, abrirLancamento, { sub = it }, { aba = Aba.Lancamentos }, { novaConta = true })
+                    Aba.Principal -> TelaPrincipal(repo, mes, mudarMes, oculto, trocarOculto, abrirLancamento, { sub = it }, { aba = Aba.Lancamentos }, { novaConta = true }, mostrarAlice = !tutorial)
                     Aba.Lancamentos -> TelaLancamentos(repo, mes, mudarMes, oculto, abrirLancamento)
                     Aba.Planejamento -> TelaPlanejamento(repo, mes, mudarMes, oculto) { sub = it }
                     Aba.Mais -> TelaMais(grupoMais, { grupoMais = it }, { Cores.escuro = it; Preferencias.salvarEscuro(ctx, it) }) { sub = it }
@@ -228,6 +229,8 @@ fun App() {
             BarraAbas(aba) { aba = it; menuAberto = false }
         }
         MenuMais(menuAberto, { menuAberto = it }, novo)
+        // Primeira vez: a Alice ensina em 3 passos (a notificação dela só vem depois)
+        if (tutorial) TutorialAlice(fimTutorial)
     }
     if (novaConta) EditarConta(null, { novaConta = false }) { repo.salvarConta(it); novaConta = false }
 }

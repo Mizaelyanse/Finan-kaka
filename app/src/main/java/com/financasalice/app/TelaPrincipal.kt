@@ -71,6 +71,7 @@ fun TelaPrincipal(
     abrirSub: (String) -> Unit,
     verTodos: () -> Unit,
     novaConta: () -> Unit,
+    mostrarAlice: Boolean = true,
 ) {
     val d = repo.dados
     val hoje = LocalDate.now()
@@ -90,7 +91,7 @@ fun TelaPrincipal(
                 .padding(bottom = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            AliceAviso(d)
+            if (mostrarAlice) AliceAviso(d)
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 LogoGato(42)
                 Spacer(Modifier.weight(1f))

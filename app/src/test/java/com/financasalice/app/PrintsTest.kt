@@ -127,6 +127,17 @@ class PrintsTest {
         print("02c_boas_vindas_fugindo")
     }
 
+    @Test fun tutorial() {
+        tela.mainClock.autoAdvance = false
+        tela.setContent { TemaAlice { App(tutorial = true) } }
+        tela.mainClock.advanceTimeBy(500)
+        print("02d_tutorial_1")
+        clica("Bora")
+        print("02e_tutorial_2")
+        clica("Entendi")
+        print("02f_tutorial_3")
+    }
+
     @Test fun noturno() {
         Cores.escuro = true
         try {
