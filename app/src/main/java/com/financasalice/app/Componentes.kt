@@ -91,13 +91,13 @@ fun Bloco(modifier: Modifier = Modifier, titulo: String? = null, acao: (@Composa
 @Composable
 fun Topo(titulo: String, voltar: (() -> Unit)?, acoes: @Composable () -> Unit = {}) {
     Row(
-        Modifier.fillMaxWidth().background(Cores.Preto).statusBarsPadding().height(60.dp).padding(horizontal = 6.dp),
+        Modifier.fillMaxWidth().background(Cores.Barra).statusBarsPadding().height(60.dp).padding(horizontal = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (voltar != null) {
-            IconButton(onClick = voltar) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar", tint = Color.White) }
+            IconButton(onClick = voltar) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar", tint = Cores.TextoBarra) }
         } else Spacer(Modifier.width(12.dp))
-        CompositionLocalProvider(LocalContentColor provides Color.White) {
+        CompositionLocalProvider(LocalContentColor provides Cores.TextoBarra) {
             Text(titulo, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             acoes()
         }
@@ -163,7 +163,7 @@ fun BotaoOlho(oculto: Boolean, trocar: () -> Unit) {
     IconButton(onClick = trocar, modifier = Modifier.semantics { contentDescription = if (oculto) "Mostrar valores" else "Esconder valores" }) {
         Canvas(Modifier.size(24.dp)) {
             val w = size.width; val h = size.height
-            val cor = Color.White
+            val cor = Cores.TextoBarra
             val p = androidx.compose.ui.graphics.Path().apply {
                 moveTo(w * 0.04f, h / 2)
                 quadraticTo(w / 2, h * 0.02f, w * 0.96f, h / 2)

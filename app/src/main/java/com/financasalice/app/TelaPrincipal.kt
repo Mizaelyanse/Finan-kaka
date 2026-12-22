@@ -45,13 +45,13 @@ import java.time.YearMonth
 /** Cabeçalho preto com o mês (setas para trocar) e o olho de esconder valores. */
 @Composable
 fun SeletorMes(mes: YearMonth, mudar: (YearMonth) -> Unit, modifier: Modifier = Modifier, escuro: Boolean = true) {
-    val corSeta = if (escuro) Cores.TextoNoPreto else Cores.TextoSuave
+    val corSeta = if (escuro) Cores.TextoBarraSuave else Cores.TextoSuave
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = { mudar(mes.minusMonths(1)) }) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Mês anterior", tint = corSeta)
         }
         Text(
-            Formato.mes(mes), color = if (escuro) Color.White else Cores.Texto, fontSize = 19.sp, fontWeight = FontWeight.Bold,
+            Formato.mes(mes), color = if (escuro) Cores.TextoBarra else Cores.Texto, fontSize = 19.sp, fontWeight = FontWeight.Bold,
             modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { mudar(YearMonth.now()) }.padding(horizontal = 6.dp, vertical = 4.dp),
         )
         IconButton(onClick = { mudar(mes.plusMonths(1)) }) {
@@ -85,7 +85,7 @@ fun TelaPrincipal(
         Column(
             Modifier.fillMaxWidth()
                 .clip(RoundedCornerShape(bottomStart = 30.dp, bottomEnd = 30.dp))
-                .background(Brush.verticalGradient(listOf(Color.Black, Cores.PretoSuave)))
+                .background(Brush.verticalGradient(listOf(Cores.Barra, Cores.BarraForte)))
                 .statusBarsPadding()
                 .padding(bottom = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -98,14 +98,14 @@ fun TelaPrincipal(
                 Spacer(Modifier.size(42.dp))
             }
             Spacer(Modifier.height(10.dp))
-            Text(if (mes == atual) "Saldo atual em contas" else "Saldo em contas no fim do mês", color = Cores.TextoNoPreto, fontSize = 14.sp)
-            Text(Formato.moeda(saldo, oculto), color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.Bold)
+            Text(if (mes == atual) "Saldo atual em contas" else "Saldo em contas no fim do mês", color = Cores.TextoBarraSuave, fontSize = 14.sp)
+            Text(Formato.moeda(saldo, oculto), color = Cores.TextoBarra, fontSize = 36.sp, fontWeight = FontWeight.Bold)
             BotaoOlho(oculto, trocarOculto)
             if (!mes.isBefore(atual) && r.previsto != saldo) {
                 Text(
                     "Previsto no fim do mês: " + Formato.moeda(r.previsto, oculto),
-                    color = if (r.previsto < 0) Color(0xFFFF8A80) else Color(0xFFE4E4E7), fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.clip(RoundedCornerShape(50)).background(Color(0xFF34343A)).padding(horizontal = 14.dp, vertical = 6.dp),
+                    color = if (r.previsto < 0) Cores.Despesa else Cores.TextoBarra, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clip(RoundedCornerShape(50)).background(Color.White).padding(horizontal = 14.dp, vertical = 6.dp),
                 )
             }
             Spacer(Modifier.height(16.dp))
@@ -125,7 +125,7 @@ fun TelaPrincipal(
                     Row(Modifier.fillMaxWidth().clickable { abrirSub(Sub.CONTAS) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             "$", color = Color.White, fontWeight = FontWeight.Bold,
-                            modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Cores.Preto).padding(horizontal = 10.dp, vertical = 3.dp),
+                            modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Cores.Destaque).padding(horizontal = 10.dp, vertical = 3.dp),
                         )
                         Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f)) {

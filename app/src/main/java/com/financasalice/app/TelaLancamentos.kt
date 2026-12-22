@@ -64,10 +64,10 @@ fun TelaLancamentos(repo: Repositorio, mes: YearMonth, mudarMes: (YearMonth) -> 
     Column(Modifier.fillMaxSize()) {
         val atual = YearMonth.now()
         val saldo = if (mes == atual) Calculos.saldoTotal(d, LocalDate.now()) else Calculos.saldoTotal(d, mes.atEndOfMonth())
-        Column(Modifier.fillMaxWidth().background(Cores.Preto).statusBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxWidth().background(Cores.Barra).statusBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                "Transações", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp,
-                modifier = Modifier.padding(top = 8.dp).clip(RoundedCornerShape(50)).background(Cores.PretoSuave).padding(horizontal = 26.dp, vertical = 9.dp),
+                "Transações", color = Cores.TextoBarra, fontWeight = FontWeight.Bold, fontSize = 18.sp,
+                modifier = Modifier.padding(top = 8.dp).clip(RoundedCornerShape(50)).background(Cores.BarraForte).padding(horizontal = 26.dp, vertical = 9.dp),
             )
             SeletorMes(mes, mudarMes)
             Spacer(Modifier.height(4.dp))

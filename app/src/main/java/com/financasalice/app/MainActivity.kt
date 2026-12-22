@@ -70,6 +70,12 @@ class MainActivity : ComponentActivity() {
             TemaAlice {
                 val primeiraVez = rememberSaveable { !Abertura.jaVista(this) }
                 var abertura by rememberSaveable { mutableStateOf(true) }
+                // Ícones da barra de status: claros na abertura preta, escuros sobre o verde
+                LaunchedEffect(abertura) {
+                    val t = android.graphics.Color.TRANSPARENT
+                    val estilo = if (abertura) SystemBarStyle.dark(t) else SystemBarStyle.light(t, t)
+                    enableEdgeToEdge(statusBarStyle = estilo, navigationBarStyle = estilo)
+                }
                 if (abertura) {
                     AberturaApp(primeiraVez) { Abertura.marcarVista(this); abertura = false }
                 } else {
@@ -222,19 +228,19 @@ fun App() {
 
 @Composable
 private fun BarraAbas(aba: Aba, escolher: (Aba) -> Unit) {
-    Column(Modifier.fillMaxWidth().background(Cores.Preto)) {
+    Column(Modifier.fillMaxWidth().background(Cores.Barra)) {
         Row(Modifier.fillMaxWidth().navigationBarsPadding().height(68.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Aba.entries.forEachIndexed { i, a ->
                 if (i == 2) Spacer(Modifier.width(76.dp)) // lugar do botão +
                 val sel = a == aba
                 Column(
-                    Modifier.weight(1f).clip(RoundedCornerShape(22.dp)).background(if (sel) Cores.PretoSuave else Color.Transparent)
+                    Modifier.weight(1f).clip(RoundedCornerShape(22.dp)).background(if (sel) Cores.BarraForte else Color.Transparent)
                         .clickable { escolher(a) }.padding(vertical = 7.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    Icon(a.icone, contentDescription = null, tint = if (sel) Color.White else Cores.TextoNoPreto, modifier = Modifier.size(22.dp))
-                    Text(a.rotulo, fontSize = 11.sp, color = if (sel) Color.White else Cores.TextoNoPreto, fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
+                    Icon(a.icone, contentDescription = null, tint = if (sel) Cores.TextoBarra else Cores.TextoBarraSuave, modifier = Modifier.size(22.dp))
+                    Text(a.rotulo, fontSize = 11.sp, color = if (sel) Cores.TextoBarra else Cores.TextoBarraSuave, fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
                 }
             }
         }
@@ -263,11 +269,11 @@ private fun MenuMais(aberto: Boolean, mudar: (Boolean) -> Unit, novo: (Tipo) -> 
                 }
             }
             Box(
-                Modifier.align(Alignment.BottomCenter).padding(bottom = 30.dp).size(64.dp).clip(CircleShape).background(Color.White)
-                    .border(4.dp, Cores.Preto, CircleShape).clickable { mudar(!aberto) },
+                Modifier.align(Alignment.BottomCenter).padding(bottom = 30.dp).size(64.dp).clip(CircleShape).background(Cores.Destaque)
+                    .border(4.dp, Cores.Barra, CircleShape).clickable { mudar(!aberto) },
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Filled.Add, contentDescription = if (aberto) "Fechar" else "Novo lançamento", tint = Color.Black, modifier = Modifier.size(32.dp).rotate(giro))
+                Icon(Icons.Filled.Add, contentDescription = if (aberto) "Fechar" else "Novo lançamento", tint = Color.White, modifier = Modifier.size(32.dp).rotate(giro))
             }
         }
     }

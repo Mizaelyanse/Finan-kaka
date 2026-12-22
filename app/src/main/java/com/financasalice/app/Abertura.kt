@@ -75,7 +75,7 @@ fun AberturaApp(primeiraVez: Boolean, terminou: () -> Unit) {
 }
 
 @Composable
-fun LogoAlice(tamanho: Int, comNome: Boolean = true) {
+fun LogoAlice(tamanho: Int, comNome: Boolean = true, corNome: Color = Color.White) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Image(
             painterResource(R.drawable.logo_alice),
@@ -84,7 +84,7 @@ fun LogoAlice(tamanho: Int, comNome: Boolean = true) {
         )
         if (comNome) {
             Spacer(Modifier.height(18.dp))
-            Text("Finanças Alice", color = Color.White, fontSize = (tamanho / 5.5).sp, fontWeight = FontWeight.Bold)
+            Text("Finanças Alice", color = corNome, fontSize = (tamanho / 5.5).sp, fontWeight = FontWeight.Bold)
         }
     }
 }

@@ -7,12 +7,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 
-/** Branco e cinza, preto nas barras. Verde e vermelho só para dizer o que entra e o que sai. */
+/** Branco e cinza, verde clarinho nas barras. Verde forte e vermelho dizem o que entra e o que sai. */
 object Cores {
-    // Preto: só nas barras (topo e abas), botões principais e abertura
+    // Preto: só a abertura (marca BLVCK BLOC)
     val Preto = Color(0xFF0B0B0C)
-    val PretoSuave = Color(0xFF1F1F22) // destaque dentro das áreas pretas
-    val TextoNoPreto = Color(0xFF9B9BA1)
+    // Verde clarinho: barras (topo e abas) e cabeçalhos
+    val Barra = Color(0xFFDDEFE3)
+    val BarraForte = Color(0xFFC6E4D0) // aba escolhida, pílulas dentro da barra
+    val TextoBarra = Color(0xFF1F3D2C)
+    val TextoBarraSuave = Color(0xFF4F7A61)
     // Resto: fundo branco e cinzas
     val Fundo = Color(0xFFFFFFFF)
     val Cartao = Color(0xFFF4F4F5)
@@ -21,7 +24,7 @@ object Cores {
     val Texto = Color(0xFF111113)
     val TextoSuave = Color(0xFF6B6B72)
     val TextoApagado = Color(0xFFA1A1AA)
-    val Destaque = Color(0xFF111113) // botões principais: preto com texto branco
+    val Destaque = Color(0xFF4E8A66) // botões principais: verde com texto branco
     val SobreDestaque = Color.White
     val Receita = Color(0xFF1E9E5A)
     val Despesa = Color(0xFFD93B30)
@@ -54,7 +57,7 @@ private val Esquema = lightColorScheme(
     outline = Cores.Borda,
     outlineVariant = Cores.Borda,
     error = Cores.Despesa,
-    inverseSurface = Cores.Preto,
+    inverseSurface = Cores.TextoBarra,
     inverseOnSurface = Color.White,
 )
 

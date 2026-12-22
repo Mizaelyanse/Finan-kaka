@@ -632,7 +632,7 @@ fun TelaRelatorio(repo: Repositorio, mes: YearMonth, oculto: Boolean, voltar: ()
 fun TelaSobre(voltar: () -> Unit) {
     TelaLista("Sobre", voltar) {
         Column(Modifier.fillMaxWidth().padding(top = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            LogoAlice(120)
+            LogoAlice(120, corNome = Cores.Texto)
             Text("Versão ${BuildConfig.VERSION_NAME}", color = Cores.TextoSuave, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
             Spacer(Modifier.height(30.dp))
             Text("Controle de gastos da casa. Os dados ficam só neste celular: nada vai para a internet.", color = Cores.TextoSuave, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 20.dp))

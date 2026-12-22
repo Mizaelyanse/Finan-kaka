@@ -45,7 +45,7 @@ fun TelaPlanejamento(repo: Repositorio, mes: YearMonth, mudarMes: (YearMonth) ->
     val semLimite = cats.filter { c -> d.orcamentos.none { it.categoriaId == c.id } }
 
     Column(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxWidth().background(Cores.Preto).statusBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxWidth().background(Cores.Barra).statusBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
             SeletorMes(mes, mudarMes)
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
