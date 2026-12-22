@@ -119,6 +119,12 @@ class PrintsTest {
         print("02_abertura_alice")
     }
 
+    @Test fun boasVindas() {
+        tela.mainClock.autoAdvance = false
+        tela.setContent { TemaAlice { TelaBoasVindas {} } }
+        print("02b_boas_vindas")
+    }
+
     @Test fun noturno() {
         Cores.escuro = true
         try {
