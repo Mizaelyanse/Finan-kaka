@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -35,18 +36,22 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 
-/** Abertura completa só na primeira vez depois de instalado; nas outras, só a logo, rápida. */
+/**
+ * Abertura completa (BLVCK BLOC, gatinho e boas-vindas) só na primeira vez depois de instalar
+ * e uma vez depois da atualização do gatinho; nas outras, só o gatinho, rápido.
+ */
 object Abertura {
+    private const val CHAVE = "vista_gato" // nova chave: quem já usava o app vê a abertura nova uma vez
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("abertura", Context.MODE_PRIVATE)
-    fun jaVista(ctx: Context) = prefs(ctx).getBoolean("vista", false)
-    fun marcarVista(ctx: Context) = prefs(ctx).edit().putBoolean("vista", true).apply()
+    fun jaVista(ctx: Context) = prefs(ctx).getBoolean(CHAVE, false)
+    fun marcarVista(ctx: Context) = prefs(ctx).edit().putBoolean(CHAVE, true).apply()
 
     const val BLACK_BLOCK_MS = 4_000L
     const val ALICE_MS = 2_200L
     const val RAPIDA_MS = 1_000L
 }
 
-/** Primeira vez: "Criado por BLVCK BLOC" no fundo preto e depois a logo Finanças Alice. */
+/** Primeira vez: "Criado por BLVCK BLOC" no fundo preto e depois o gatinho com "Finanças Digital". */
 @Composable
 fun AberturaApp(primeiraVez: Boolean, terminou: () -> Unit) {
     var etapa by rememberSaveable { mutableIntStateOf(if (primeiraVez) 0 else 1) }
@@ -68,23 +73,31 @@ fun AberturaApp(primeiraVez: Boolean, terminou: () -> Unit) {
                     }
                 }
             } else {
-                LogoAlice(if (primeiraVez) 150 else 110)
+                LogoApp(if (primeiraVez) 190 else 150)
             }
         }
     }
 }
 
+/** Logo: o gatinho de terno num círculo branco (aparece bem no fundo preto e no modo noturno). */
 @Composable
-fun LogoAlice(tamanho: Int, comNome: Boolean = true, corNome: Color = Color.White) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+fun LogoGato(tamanho: Int) {
+    Box(
+        Modifier.size(tamanho.dp).clip(CircleShape).background(Color.White).border(2.dp, Cores.Borda, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
         Image(
-            painterResource(R.drawable.logo_alice),
-            contentDescription = "Logo Finanças Alice",
-            modifier = Modifier.size(tamanho.dp).clip(CircleShape).border(2.dp, Cores.Borda, CircleShape),
+            painterResource(R.drawable.logo_gato), contentDescription = "Logo Finanças Digital",
+            modifier = Modifier.fillMaxSize().padding((tamanho * 0.1f).dp),
         )
-        if (comNome) {
-            Spacer(Modifier.height(18.dp))
-            Text("Finanças Alice", color = corNome, fontSize = (tamanho / 5.5).sp, fontWeight = FontWeight.Bold)
-        }
+    }
+}
+
+@Composable
+fun LogoApp(tamanho: Int, corNome: Color = Color.White) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        LogoGato(tamanho)
+        Spacer(Modifier.height(18.dp))
+        Text("Finanças Digital", color = corNome, fontSize = (tamanho / 6.5).sp, fontWeight = FontWeight.Bold)
     }
 }

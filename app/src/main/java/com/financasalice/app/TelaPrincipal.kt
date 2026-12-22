@@ -91,7 +91,7 @@ fun TelaPrincipal(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Image(painterResource(R.drawable.logo_alice), contentDescription = "Finanças Alice", modifier = Modifier.size(42.dp).clip(CircleShape))
+                LogoGato(42)
                 Spacer(Modifier.weight(1f))
                 SeletorMes(mes, mudarMes)
                 Spacer(Modifier.weight(1f))

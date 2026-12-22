@@ -77,11 +77,11 @@ class MainActivity : ComponentActivity() {
                     val estilo = if (abertura || Cores.escuro) SystemBarStyle.dark(t) else SystemBarStyle.light(t, t)
                     enableEdgeToEdge(statusBarStyle = estilo, navigationBarStyle = estilo)
                 }
-                var boasVindas by rememberSaveable { mutableStateOf(BoasVindas.mostrarHoje(this)) }
+                var boasVindas by rememberSaveable { mutableStateOf(primeiraVez) }
                 if (abertura) {
                     AberturaApp(primeiraVez) { Abertura.marcarVista(this); abertura = false }
                 } else if (boasVindas) {
-                    TelaBoasVindas { BoasVindas.marcarVista(this); boasVindas = false }
+                    TelaBoasVindas { boasVindas = false }
                 } else {
                     App()
                     VerificarAtualizacao()

@@ -1,6 +1,5 @@
 package com.financasalice.app
 
-import android.content.Context
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -22,15 +21,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import java.time.LocalDate
 
-/** Boas-vindas da Alice: aparece na primeira abertura de cada dia. */
-object BoasVindas {
-    private fun p(ctx: Context) = ctx.getSharedPreferences("preferencias", Context.MODE_PRIVATE)
-    fun mostrarHoje(ctx: Context) = p(ctx).getString("boas_vindas", null) != LocalDate.now().toString()
-    fun marcarVista(ctx: Context) = p(ctx).edit().putString("boas_vindas", LocalDate.now().toString()).apply()
-}
-
+/** Boas-vindas da Alice: aparece junto com a abertura completa (primeira instalação / atualização do gatinho). */
 @Composable
 fun TelaBoasVindas(entrar: () -> Unit) {
     Column(
