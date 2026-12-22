@@ -29,7 +29,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: financas-alice-apk
+          name: financas-digital-apk
           path: app/build/outputs/apk/debug/app-debug.apk
 
       # O app confere a versão mais nova ao abrir e oferece "Atualizar agora".
@@ -39,7 +39,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           MENSAGEM: ${{ github.event.head_commit.message }}
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk financas-alice.apk
+          cp app/build/outputs/apk/debug/app-debug.apk financas-digital.apk
           printf '%s\n' "$MENSAGEM" | sed '/^Co-Authored-By/d;/^Claude-Session/d' > novidades.txt
-          gh release create "v${VERSION_CODE}" financas-alice.apk --title "Finanças Alice versão ${VERSION_CODE}" \
+          gh release create "v${VERSION_CODE}" financas-digital.apk --title "Finanças Digital versão ${VERSION_CODE}" \
             --notes-file novidades.txt --target "$GITHUB_SHA" --latest

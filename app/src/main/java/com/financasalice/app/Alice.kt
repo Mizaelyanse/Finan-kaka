@@ -9,6 +9,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -111,7 +112,10 @@ fun AliceAviso(d: Dados) {
                 modifier = Modifier.size(44.dp).clip(CircleShape).border(2.dp, Cores.Destaque, CircleShape),
             )
             Spacer(Modifier.width(10.dp))
-            Text(texto, fontSize = 14.sp, color = Cores.Texto, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Column(Modifier.weight(1f)) {
+                Text("Alice", fontSize = 12.sp, color = Cores.Destaque, fontWeight = FontWeight.Bold)
+                Text(texto, fontSize = 14.sp, color = Cores.Texto, fontWeight = FontWeight.SemiBold)
+            }
         }
     }
 }

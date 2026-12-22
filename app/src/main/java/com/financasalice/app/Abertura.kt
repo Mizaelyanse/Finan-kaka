@@ -2,6 +2,7 @@ package com.financasalice.app
 
 import android.content.Context
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -51,7 +52,7 @@ object Abertura {
     const val RAPIDA_MS = 1_000L
 }
 
-/** Primeira vez: "Criado por BLVCK BLOC" no fundo preto e depois o gatinho com "Finanças Digital". */
+/** Primeira vez: "Criado por BLVCK BLOC" no fundo preto e depois o gatinho com "Finanças Digital" no branco. */
 @Composable
 fun AberturaApp(primeiraVez: Boolean, terminou: () -> Unit) {
     var etapa by rememberSaveable { mutableIntStateOf(if (primeiraVez) 0 else 1) }
@@ -61,7 +62,9 @@ fun AberturaApp(primeiraVez: Boolean, terminou: () -> Unit) {
             1 -> { delay(if (primeiraVez) Abertura.ALICE_MS else Abertura.RAPIDA_MS); terminou() }
         }
     }
-    Box(Modifier.fillMaxSize().background(Cores.Preto), contentAlignment = Alignment.Center) {
+    // BLVCK BLOC no preto; o gatinho do Finanças Digital no branco
+    val fundo by animateColorAsState(if (etapa == 0) Cores.Preto else Color.White, label = "fundo")
+    Box(Modifier.fillMaxSize().background(fundo), contentAlignment = Alignment.Center) {
         AnimatedContent(etapa, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "abertura") { e ->
             if (e == 0) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
@@ -73,7 +76,14 @@ fun AberturaApp(primeiraVez: Boolean, terminou: () -> Unit) {
                     }
                 }
             } else {
-                LogoApp(if (primeiraVez) 190 else 150)
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Image(
+                        painterResource(R.drawable.logo_gato), contentDescription = "Logo Finanças Digital",
+                        modifier = Modifier.size(if (primeiraVez) 230.dp else 190.dp),
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Text("Finanças Digital", color = Color(0xFF111113), fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                }
             }
         }
     }

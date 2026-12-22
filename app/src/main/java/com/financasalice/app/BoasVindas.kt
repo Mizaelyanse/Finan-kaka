@@ -72,8 +72,9 @@ fun TelaBoasVindas(entrar: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Text("Oi! Bem-vindos ao", color = Cores.TextoSuave, fontSize = 16.sp)
-            Text("Finanças Alice", color = Cores.Texto, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+            Text("Oi! Eu sou a Alice", color = Cores.TextoSuave, fontSize = 16.sp)
+            Text("Bem-vindos ao", color = Cores.TextoSuave, fontSize = 16.sp)
+            Text("Finanças Digital", color = Cores.Texto, fontSize = 30.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(20.dp))
             Image(
                 painterResource(R.drawable.alice_oi), contentDescription = "Alice dando oi",

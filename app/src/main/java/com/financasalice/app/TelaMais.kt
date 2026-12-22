@@ -88,7 +88,7 @@ fun TelaMais(grupo: GrupoMais, mudarGrupo: (GrupoMais) -> Unit, mudarModo: (Bool
                     ItemMenuMais("▦", "Calendário", "Transações e vencimentos por dia", ultimo = true) { abrir(Sub.CALENDARIO) }
                 }
                 GrupoMais.Sobre -> {
-                    ItemMenuMais("☆", "Sobre", "Finanças Alice · BLVCK BLOC") { abrir(Sub.SOBRE) }
+                    ItemMenuMais("☆", "Sobre", "Finanças Digital · BLVCK BLOC") { abrir(Sub.SOBRE) }
                     ItemMenuMais("◇", "Privacidade", "Seus dados ficam só neste celular", ultimo = true) { abrir(Sub.SOBRE) }
                 }
             }
@@ -548,14 +548,14 @@ fun TelaBackup(repo: Repositorio, voltar: () -> Unit) {
                 color = Cores.TextoSuave, fontSize = 13.sp,
             )
             Spacer(Modifier.height(14.dp))
-            BotaoPrincipal("Salvar backup") { salvarBackup.launch("financas-alice-$hoje.json") }
+            BotaoPrincipal("Salvar backup") { salvarBackup.launch("financas-digital-$hoje.json") }
             Spacer(Modifier.height(10.dp))
             BotaoSecundario("Restaurar backup") { abrirBackup.launch(arrayOf("application/json", "application/octet-stream", "text/plain", "*/*")) }
         }
         Bloco(titulo = "Planilha") {
             Text("Todos os lançamentos num arquivo CSV, que abre no Excel ou no Google Planilhas.", color = Cores.TextoSuave, fontSize = 13.sp)
             Spacer(Modifier.height(14.dp))
-            BotaoSecundario("Exportar planilha") { salvarPlanilha.launch("financas-alice-$hoje.csv") }
+            BotaoSecundario("Exportar planilha") { salvarPlanilha.launch("financas-digital-$hoje.csv") }
         }
         Bloco(titulo = "Recomeçar") {
             Text("Apaga todos os lançamentos, contas, cartões e metas deste celular.", color = Cores.TextoSuave, fontSize = 13.sp)

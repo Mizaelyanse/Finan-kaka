@@ -1,4 +1,4 @@
-# Finanças Alice
+# Finanças Digital
 
 App Android de controle de gastos da casa. Criado por **BLVCK BLOC**.
 
@@ -8,7 +8,7 @@ App Android de controle de gastos da casa. Criado por **BLVCK BLOC**.
 
 ## Instalar
 
-Baixe o `financas-alice.apk` na versão mais nova em **Releases** e instale no celular
+Baixe o `financas-digital.apk` na versão mais nova em **Releases** e instale no celular
 (libere "instalar apps desta fonte" quando o Android pedir). As próximas versões o próprio
 app avisa e instala por cima, sem perder os dados.
 

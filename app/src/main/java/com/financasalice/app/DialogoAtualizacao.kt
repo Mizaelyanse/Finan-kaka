@@ -59,7 +59,7 @@ fun VerificarAtualizacao() {
         confirmButton = {
             TextButton(enabled = !baixando, onClick = {
                 if (!Atualizacao.podeInstalar(ctx)) {
-                    erro = "Libere \"Instalar apps desta fonte\" para o Finanças Alice (abrimos a tela) e toque em Atualizar de novo."
+                    erro = "Libere \"Instalar apps desta fonte\" para o Finanças Digital (abrimos a tela) e toque em Atualizar de novo."
                     Atualizacao.pedirPermissao(ctx)
                     return@TextButton
                 }

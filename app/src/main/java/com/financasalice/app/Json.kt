@@ -10,7 +10,7 @@ object Json {
     const val VERSAO = 1
 
     fun escrever(d: Dados): String = JSONObject().apply {
-        put("app", "financas-alice")
+        put("app", "financas-alice") // identificador interno dos backups (não muda, para os antigos continuarem valendo)
         put("versao", VERSAO)
         put("proximoId", d.proximoId)
         put("contas", arr(d.contas) { c ->
@@ -45,7 +45,7 @@ object Json {
 
     fun ler(texto: String): Dados {
         val o = JSONObject(texto)
-        require(o.optString("app") == "financas-alice") { "Este arquivo não é um backup do Finanças Alice." }
+        require(o.optString("app") == "financas-alice") { "Este arquivo não é um backup do Finanças Digital." }
         val dados = Dados(
             proximoId = o.getLong("proximoId"),
             contas = lista(o, "contas") { Conta(it.getLong("id"), it.getString("nome"), it.optLong("saldoInicial"), it.optBoolean("arquivada")) },

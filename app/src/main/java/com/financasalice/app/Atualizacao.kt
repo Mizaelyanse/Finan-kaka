@@ -42,7 +42,7 @@ object Atualizacao {
     /** Baixa o APK para a pasta temporária do app. [progresso] de 0 a 100. */
     fun baixar(ctx: Context, nova: Nova, progresso: (Int) -> Unit): File {
         val pasta = File(ctx.cacheDir, "atualizacao").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
-        val destino = File(pasta, "financas-alice-${nova.codigo}.apk")
+        val destino = File(pasta, "financas-digital-${nova.codigo}.apk")
         val c = (URL(nova.url).openConnection() as HttpURLConnection).apply { connectTimeout = 15_000; readTimeout = 60_000; instanceFollowRedirects = true }
         val total = c.contentLengthLong.takeIf { it > 0 } ?: -1
         c.inputStream.use { entrada ->

@@ -1,4 +1,4 @@
-# Pendências do Finanças Alice
+# Pendências do Finanças Digital
 
 ## Imagens dos gatinhos
 Já no app: óculos (Alimentação e categorias sem imagem própria), moto (Transporte), controle (Assinaturas).
