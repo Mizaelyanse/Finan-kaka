@@ -123,6 +123,8 @@ class PrintsTest {
         tela.mainClock.autoAdvance = false
         tela.setContent { TemaAlice { TelaBoasVindas {} } }
         print("02b_boas_vindas")
+        clica("Não gostei")
+        print("02c_boas_vindas_fugindo")
     }
 
     @Test fun noturno() {

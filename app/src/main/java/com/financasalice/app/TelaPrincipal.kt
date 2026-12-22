@@ -108,7 +108,11 @@ fun TelaPrincipal(
                     modifier = Modifier.clip(RoundedCornerShape(50)).background(Cores.Fundo).padding(horizontal = 14.dp, vertical = 6.dp),
                 )
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(14.dp))
+            if (mes == atual) {
+                AliceFalando(d, Modifier.padding(horizontal = 16.dp))
+                Spacer(Modifier.height(12.dp))
+            }
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 ResumoSeta("Receitas", r.receitas, true, oculto, Modifier.weight(1f))
                 ResumoSeta("Despesas", Calculos.gastos(d, mes), false, oculto, Modifier.weight(1f))
