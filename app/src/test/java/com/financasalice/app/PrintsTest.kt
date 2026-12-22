@@ -119,6 +119,21 @@ class PrintsTest {
         print("02_abertura_alice")
     }
 
+    @Test fun noturno() {
+        Cores.escuro = true
+        try {
+            abrir()
+            print("20_noite_principal")
+            clica("Transações")
+            print("21_noite_transacoes")
+            clica("Mais")
+            print("22_noite_mais")
+            clicaDescricao("Novo lançamento")
+            clica("Despesa")
+            print("23_noite_despesa")
+        } finally { Cores.escuro = false }
+    }
+
     @Test fun gatinho() {
         tela.mainClock.autoAdvance = false
         val c = Categoria(1, "Alimentação", true, 0xFFC9A66B)

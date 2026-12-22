@@ -85,7 +85,7 @@ fun TelaPrincipal(
         Column(
             Modifier.fillMaxWidth()
                 .clip(RoundedCornerShape(bottomStart = 30.dp, bottomEnd = 30.dp))
-                .background(Brush.verticalGradient(listOf(Cores.Barra, Cores.BarraForte)))
+                .background(Brush.verticalGradient(listOf(Cores.Barra, Cores.Barra)))
                 .statusBarsPadding()
                 .padding(bottom = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -105,7 +105,7 @@ fun TelaPrincipal(
                 Text(
                     "Previsto no fim do mês: " + Formato.moeda(r.previsto, oculto),
                     color = if (r.previsto < 0) Cores.Despesa else Cores.TextoBarra, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.clip(RoundedCornerShape(50)).background(Color.White).padding(horizontal = 14.dp, vertical = 6.dp),
+                    modifier = Modifier.clip(RoundedCornerShape(50)).background(Cores.Fundo).padding(horizontal = 14.dp, vertical = 6.dp),
                 )
             }
             Spacer(Modifier.height(16.dp))
@@ -228,7 +228,7 @@ private fun ResumoSeta(rotulo: String, valor: Centavos, entrada: Boolean, oculto
     val cor = if (entrada) Cores.Receita else Cores.Despesa
     // Quadrado branco: verde e vermelho com contraste total sobre o cabeçalho preto
     Row(
-        modifier.clip(RoundedCornerShape(16.dp)).background(Color.White).padding(horizontal = 12.dp, vertical = 12.dp),
+        modifier.clip(RoundedCornerShape(16.dp)).background(Cores.Fundo).padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(38.dp).clip(CircleShape).background(cor), contentAlignment = Alignment.Center) {

@@ -4,7 +4,7 @@ App Android de controle de gastos da casa. Criado por **BLVCK BLOC**.
 
 - Sem login: abre direto no app.
 - Dados guardados **só no celular** (com backup em arquivo e backup automático do Android).
-- Fundo branco, cards cinza, verde clarinho nas barras e verde nos botões.
+- Fundo cinza clarinho, cards e barras brancos, verde só nos botões. Modo noturno (sol e lua em Mais opções).
 
 ## Instalar
 

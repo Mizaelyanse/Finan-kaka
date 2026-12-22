@@ -46,6 +46,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -60,9 +62,9 @@ import java.time.YearMonth
 enum class GrupoMais(val rotulo: String) { Gerenciar("Gerenciar"), Acompanhar("Acompanhar"), Sobre("Sobre") }
 
 @Composable
-fun TelaMais(grupo: GrupoMais, mudarGrupo: (GrupoMais) -> Unit, abrir: (String) -> Unit) {
+fun TelaMais(grupo: GrupoMais, mudarGrupo: (GrupoMais) -> Unit, mudarModo: (Boolean) -> Unit, abrir: (String) -> Unit) {
     Column(Modifier.fillMaxSize()) {
-        Topo("Mais opções", null)
+        Topo("Mais opções", null) { SolELua(Cores.escuro, mudarModo) }
         Segmentos(GrupoMais.entries, grupo, { it.rotulo }, mudarGrupo, Modifier.padding(horizontal = 14.dp))
         Spacer(Modifier.height(14.dp))
         Column(
@@ -91,6 +93,27 @@ fun TelaMais(grupo: GrupoMais, mudarGrupo: (GrupoMais) -> Unit, abrir: (String) 
                 }
             }
             Spacer(Modifier.height(30.dp))
+        }
+    }
+}
+
+/** Sol (dia) e lua (noite): troca o modo do app. */
+@Composable
+fun SolELua(escuro: Boolean, mudar: (Boolean) -> Unit) {
+    Row(
+        Modifier.padding(end = 8.dp).clip(RoundedCornerShape(50)).background(Cores.BarraForte).padding(3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        listOf(false to "☀", true to "☾").forEach { (noite, icone) ->
+            val sel = noite == escuro
+            Box(
+                Modifier.size(38.dp).clip(CircleShape).background(if (sel) Cores.Destaque else Color.Transparent)
+                    .clickable { mudar(noite) }
+                    .semantics { contentDescription = if (noite) "Modo noturno" else "Modo dia" },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(icone, fontSize = 18.sp, color = if (sel) Color.White else Cores.TextoSuave, fontWeight = FontWeight.Bold)
+            }
         }
     }
 }
@@ -399,7 +422,7 @@ private fun EditarCategoria(cat: Categoria?, despesa: Boolean, fechar: () -> Uni
                     paletaCategorias.forEach { c ->
                         Box(
                             Modifier.size(34.dp).clip(CircleShape).background(Color(c.toInt()))
-                                .border(if (c == cor) 3.dp else 0.dp, Color.White, CircleShape).clickable { cor = c },
+                                .border(if (c == cor) 3.dp else 0.dp, Cores.Texto, CircleShape).clickable { cor = c },
                         )
                     }
                 }

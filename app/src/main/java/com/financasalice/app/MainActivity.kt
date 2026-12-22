@@ -62,6 +62,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        Cores.escuro = Preferencias.escuro(this)
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
@@ -71,9 +72,9 @@ class MainActivity : ComponentActivity() {
                 val primeiraVez = rememberSaveable { !Abertura.jaVista(this) }
                 var abertura by rememberSaveable { mutableStateOf(true) }
                 // Ícones da barra de status: claros na abertura preta, escuros sobre o verde
-                LaunchedEffect(abertura) {
+                LaunchedEffect(abertura, Cores.escuro) {
                     val t = android.graphics.Color.TRANSPARENT
-                    val estilo = if (abertura) SystemBarStyle.dark(t) else SystemBarStyle.light(t, t)
+                    val estilo = if (abertura || Cores.escuro) SystemBarStyle.dark(t) else SystemBarStyle.light(t, t)
                     enableEdgeToEdge(statusBarStyle = estilo, navigationBarStyle = estilo)
                 }
                 if (abertura) {
@@ -99,6 +100,8 @@ object Preferencias {
     private fun p(ctx: Context) = ctx.getSharedPreferences("preferencias", Context.MODE_PRIVATE)
     fun oculto(ctx: Context) = p(ctx).getBoolean("oculto", false)
     fun salvarOculto(ctx: Context, v: Boolean) = p(ctx).edit().putBoolean("oculto", v).apply()
+    fun escuro(ctx: Context) = p(ctx).getBoolean("escuro", false)
+    fun salvarEscuro(ctx: Context, v: Boolean) = p(ctx).edit().putBoolean("escuro", v).apply()
 
     // Cada nível da bronca aparece uma vez por categoria por mês
     private fun chave(categoriaId: Long, mes: YearMonth, nivel: Int) = "bronca_${categoriaId}_$mes" + if (nivel > 1) "_n$nivel" else ""
@@ -216,7 +219,7 @@ fun App() {
                     Aba.Principal -> TelaPrincipal(repo, mes, mudarMes, oculto, trocarOculto, abrirLancamento, { sub = it }, { aba = Aba.Lancamentos }, { novaConta = true })
                     Aba.Lancamentos -> TelaLancamentos(repo, mes, mudarMes, oculto, abrirLancamento)
                     Aba.Planejamento -> TelaPlanejamento(repo, mes, mudarMes, oculto) { sub = it }
-                    Aba.Mais -> TelaMais(grupoMais, { grupoMais = it }) { sub = it }
+                    Aba.Mais -> TelaMais(grupoMais, { grupoMais = it }, { Cores.escuro = it; Preferencias.salvarEscuro(ctx, it) }) { sub = it }
                 }
             }
             BarraAbas(aba) { aba = it; menuAberto = false }
@@ -229,6 +232,7 @@ fun App() {
 @Composable
 private fun BarraAbas(aba: Aba, escolher: (Aba) -> Unit) {
     Column(Modifier.fillMaxWidth().background(Cores.Barra)) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Cores.Borda))
         Row(Modifier.fillMaxWidth().navigationBarsPadding().height(68.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Aba.entries.forEachIndexed { i, a ->
                 if (i == 2) Spacer(Modifier.width(76.dp)) // lugar do botão +
@@ -239,8 +243,8 @@ private fun BarraAbas(aba: Aba, escolher: (Aba) -> Unit) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    Icon(a.icone, contentDescription = null, tint = if (sel) Cores.TextoBarra else Cores.TextoBarraSuave, modifier = Modifier.size(22.dp))
-                    Text(a.rotulo, fontSize = 11.sp, color = if (sel) Cores.TextoBarra else Cores.TextoBarraSuave, fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
+                    Icon(a.icone, contentDescription = null, tint = if (sel) Cores.Destaque else Cores.TextoBarraSuave, modifier = Modifier.size(22.dp))
+                    Text(a.rotulo, fontSize = 11.sp, color = if (sel) Cores.Destaque else Cores.TextoBarraSuave, fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
                 }
             }
         }

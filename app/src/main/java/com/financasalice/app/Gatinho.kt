@@ -101,7 +101,7 @@ fun imagemGatinho(categoria: String): Int = when (categoria.lowercase()) {
 fun PopupGatinho(categoria: Categoria, gasto: Centavos, limite: Centavos, nivel: Int = 1, proximo: (() -> Unit)? = null, fechar: () -> Unit) {
     Dialog(onDismissRequest = fechar) {
         Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Color.White).padding(24.dp),
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Cores.CartaoAlto).padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Gatinho(Modifier.size(190.dp), imagemGatinho(categoria.nome))
