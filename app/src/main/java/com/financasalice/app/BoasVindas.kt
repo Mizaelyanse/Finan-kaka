@@ -86,8 +86,6 @@ fun TelaBoasVindas(entrar: () -> Unit) {
             )
             Spacer(Modifier.height(28.dp))
             BotaoPrincipal("Estou amando", tocar = entrar)
-            Spacer(Modifier.height(12.dp))
-            BotaoSecundario("É claro que estou amando", tocar = entrar)
             Spacer(Modifier.height(14.dp))
             when {
                 fugas >= FUGAS -> Text("Desiste, você está amando.", color = Cores.Destaque, fontWeight = FontWeight.Bold)

@@ -17,3 +17,5 @@ Faltam (mandar a imagem e dizer qual é qual):
 - [ ] "Gasto evitável" sem IA: reconhecer por palavras (ifood, uber, shopee...),
       comparar com coisas reais ("R$ 1.200 em fast food = um celular"), card Raio-X na Principal.
 - [ ] Outros avisos: compra grande de uma vez, saldo negativo, conta atrasada, fatura vence amanhã.
+- [ ] Plataforma de suporte (com Supabase): nós controlamos as falas da Alice, as figurinhas
+      dos gatinhos e as brincadeiras, sem precisar publicar versão nova. O usuário não escolhe as frases.

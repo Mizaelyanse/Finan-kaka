@@ -112,18 +112,15 @@ class CalculosTest {
 
     @Test fun falasDaAlice() {
         val r = repo()
-        val manha = java.time.LocalDateTime.of(2026, 12, 21, 9, 0) // segunda-feira
-        val f = Alice.falas(r.dados, manha)
-        // Sem lançamentos no mês: primeiro pede para começar, já com bom dia
-        assertTrue(f.first().startsWith("Bom dia! Ainda não anotou"))
-        assertTrue(f.any { it.contains("Segunda-feira") })
-        // Mês no vermelho
+        val manha = java.time.LocalDateTime.of(2026, 12, 14, 9, 0) // segunda-feira, antes do dia 20
+        assertEquals("Bom dia! Ainda não anotou nada esse mês!", Alice.fala(r.dados, manha))
         val banco = r.dados.contas[1].id
         r.adicionar(Lancamento(0, Tipo.RECEITA, 100_000, "Salário", dia(12, 5), contaId = banco))
+        assertEquals("Bom dia! Semana nova, gastos poucos, tá?", Alice.fala(r.dados, manha))
         r.adicionar(Lancamento(0, Tipo.DESPESA, 150_000, "Aluguel", dia(12, 6), contaId = banco))
         val noite = java.time.LocalDateTime.of(2026, 12, 21, 21, 0)
-        assertTrue(Alice.falas(r.dados, noite).first().startsWith("Boa noite! Eita"))
-        assertEquals("Gastando até essa hora? Vai dormir!", Alice.saudacao(2))
+        assertEquals("Boa noite! Mês no vermelho... hoje só olha, não compra!", Alice.fala(r.dados, noite))
+        assertEquals("Gastando até essa hora? Vai dormir!", Alice.fala(r.dados, noite.withHour(2)))
     }
 
     @Test fun nivelDaBronca() {

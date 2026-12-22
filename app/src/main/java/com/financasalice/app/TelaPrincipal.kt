@@ -90,6 +90,7 @@ fun TelaPrincipal(
                 .padding(bottom = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            AliceAviso(d)
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 LogoGato(42)
                 Spacer(Modifier.weight(1f))
@@ -109,10 +110,6 @@ fun TelaPrincipal(
                 )
             }
             Spacer(Modifier.height(14.dp))
-            if (mes == atual) {
-                AliceFalando(d, Modifier.padding(horizontal = 16.dp))
-                Spacer(Modifier.height(12.dp))
-            }
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 ResumoSeta("Receitas", r.receitas, true, oculto, Modifier.weight(1f))
                 ResumoSeta("Despesas", Calculos.gastos(d, mes), false, oculto, Modifier.weight(1f))
