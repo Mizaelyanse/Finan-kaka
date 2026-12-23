@@ -54,6 +54,7 @@ data class Lancamento(
     val fixaId: Long? = null, // gerado por uma conta fixa
     val faturaRef: YearMonth? = null, // pagamento de fatura: qual fatura (mês do vencimento)
     val observacao: String = "",
+    val evitavel: Boolean = false, // dava para não ter gastado (ver Evitavel)
 )
 
 /** Conta fixa (aluguel, luz, salário...): o app cria o lançamento de cada mês sozinho. */
@@ -93,6 +94,7 @@ data class Dados(
     val metas: List<Meta> = emptyList(),
     val orcamentos: List<Orcamento> = emptyList(),
     val avisos: List<AvisoGato> = emptyList(),
+    val comparacoes: List<Comparacao> = emptyList(),
     val proximoId: Long = 1,
 ) {
     fun conta(id: Long?) = contas.firstOrNull { it.id == id }
@@ -126,7 +128,7 @@ data class Dados(
             )
             val categorias = desp.map { Categoria(id++, it.first, true, it.second) } +
                 rec.map { Categoria(id++, it.first, false, it.second) }
-            return Dados(contas = contas, categorias = categorias, proximoId = id).comAvisosPadrao()
+            return Dados(contas = contas, categorias = categorias, comparacoes = Evitavel.comparacoesPadrao, proximoId = id).comAvisosPadrao()
         }
     }
 }

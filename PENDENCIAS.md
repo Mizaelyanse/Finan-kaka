@@ -14,8 +14,14 @@ Faltam (mandar a imagem e dizer qual é qual):
 - [ ] Gatinhos de elogio: troféu (meta batida), terno (sobrou dinheiro), joinha (fatura em dia), cofrinho
 
 ## Ideias para depois
-- [ ] "Gasto evitável" sem IA: reconhecer por palavras (ifood, uber, shopee...),
+- [x] (feito) "Gasto evitável" sem IA: reconhecer por palavras (ifood, uber, shopee...),
       comparar com coisas reais ("R$ 1.200 em fast food = um celular"), card Raio-X na Principal.
 - [ ] Outros avisos: compra grande de uma vez, saldo negativo, conta atrasada, fatura vence amanhã.
 - [ ] Plataforma de suporte (com Supabase): nós controlamos as falas da Alice, as figurinhas
       dos gatinhos e as brincadeiras, sem precisar publicar versão nova. O usuário não escolhe as frases.
+
+## Play Store (app pago) e login
+- [ ] Decidir: login obrigatório (Google / e-mail e senha) com sincronização pelo Supabase, ou só backup.
+- [ ] Antes de publicar: chave de assinatura nova e secreta, repositório privado, tirar o atualizador próprio,
+      política de privacidade, exclusão de conta (se houver login).
+- [ ] A versão da loja não instala por cima da versão do GitHub: salvar backup antes de trocar.

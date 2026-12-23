@@ -183,6 +183,11 @@ class Repositorio(private val armazenamento: Armazenamento, private val hoje: ()
 
     fun excluirAviso(categoriaId: Long) = mudar { d -> d.copy(avisos = d.avisos.filterNot { it.categoriaId == categoriaId }) }
 
+    /** Troca [antiga] pela [nova] (ou só acrescenta, se não havia). */
+    fun salvarComparacao(antiga: Comparacao?, nova: Comparacao) = mudar { d -> d.copy(comparacoes = d.comparacoes.filterNot { it == antiga || it.nome == nova.nome } + nova) }
+
+    fun excluirComparacao(c: Comparacao) = mudar { d -> d.copy(comparacoes = d.comparacoes - c) }
+
     // ---------------- Backup ----------------
 
     fun exportar(): String = Json.escrever(dados)
@@ -204,10 +209,10 @@ class Repositorio(private val armazenamento: Armazenamento, private val hoje: ()
                 Formato.data(l.data), l.tipo.rotulo, l.descricao, d.categoria(l.categoriaId)?.nome.orEmpty(),
                 d.conta(l.contaId)?.nome ?: d.cartao(l.cartaoId)?.nome.orEmpty(), d.conta(l.contaDestinoId)?.nome.orEmpty(),
                 Formato.numero(l.valor), if (l.pago) "Sim" else "Não",
-                if (l.parcelas > 1) "${l.parcela}/${l.parcelas}" else "",
+                if (l.parcelas > 1) "${l.parcela}/${l.parcelas}" else "", if (l.evitavel) "Sim" else "",
             ).joinToString(";") { "\"" + it.replace("\"", "\"\"") + "\"" }
         }
-        return "\uFEFF" + (listOf("Data;Tipo;Descrição;Categoria;Conta/Cartão;Conta destino;Valor;Pago;Parcela") + linhas).joinToString("\r\n")
+        return "\uFEFF" + (listOf("Data;Tipo;Descrição;Categoria;Conta/Cartão;Conta destino;Valor;Pago;Parcela;Evitável") + linhas).joinToString("\r\n")
     }
 
     companion object {

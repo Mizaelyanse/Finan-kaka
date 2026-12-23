@@ -181,6 +181,13 @@ object FrasesAlice {
         "Passou do limite de novo? O gatinho perdeu a paciência.",
     )
 
+    val evitaveis = listOf(
+        "Anda gastando com besteirinha, né? Eu somei.",
+        "Tem gasto aí que dava pra evitar. Quer que eu mostre?",
+        "Comida de casa é boa também, tá?",
+        "Ir a pé é de graça. E ainda dá pra ver passarinho.",
+    )
+
     // ---------- Datas especiais ----------
     fun data(d: LocalDate): List<String> {
         val blackFriday = d.monthValue == 11 && d.dayOfWeek == DayOfWeek.FRIDAY && d.dayOfMonth in 23..29
@@ -233,7 +240,7 @@ object FrasesAlice {
     /** Todas, para os testes conferirem tamanho e repetição. */
     fun todas(): List<String> = listOf(
         madrugada, manha, tarde, noite, gerais, semLancamento, sumiu, atrasada, venceHoje, venceAmanha, fatura,
-        vermelho, sobrando, dinheiroHoje, metaQuase, gatinhoContou,
+        vermelho, sobrando, dinheiroHoje, metaQuase, gatinhoContou, evitaveis,
     ).flatten() + DayOfWeek.entries.flatMap(::semana) +
         (0L..365L).flatMap { data(LocalDate.of(2027, 1, 1).plusDays(it)) }.distinct()
 }

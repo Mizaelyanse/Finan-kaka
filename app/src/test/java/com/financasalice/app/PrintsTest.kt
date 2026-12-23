@@ -7,7 +7,11 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import org.junit.Assume.assumeTrue
@@ -162,6 +166,38 @@ class PrintsTest {
         val c = Categoria(1, "Alimentação", true, 0xFFC9A66B)
         tela.setContent { TemaAlice { PopupGatinho(c, 34_250, 30_000) {} } }
         print("14_bronca_gatinho")
+    }
+
+    /** Fluxo inteiro: digita "iFood", o app marca sozinho, salva e a Alice comenta. */
+    @Test @Config(sdk = [35], qualifiers = "w411dp-h1500dp-xxhdpi") // alta: rolar com o relógio parado trava o teste
+    fun evitaveis() {
+        Alice.jaFalou = true
+        val r = Repositorio.doApp(tela.activity)
+        r.dados.avisos.forEach { r.excluirAviso(it.categoriaId) }
+        val banco = r.dados.contas[1].id
+        val hoje = LocalDate.now()
+        fun g(v: Long, n: String, atras: Long) = r.adicionar(Lancamento(0, Tipo.DESPESA, v, n, hoje.minusDays(atras), contaId = banco, evitavel = true))
+        g(46_000, "iFood", 40); g(58_900, "iFood", 1); g(8_990, "Pizza", 2)
+        g(2_300, "Uber", 1); g(1_850, "Uber", 3); g(3_100, "Uber", 4); g(12_990, "Shopee", 5); g(4_700, "Só um docinho", 6)
+        abrir()
+        clicaDescricao("Novo lançamento"); clica("Despesa")
+        tela.onNode(hasSetTextAction() and hasText("R$ 0,00")).performTextReplacement("6590")
+        tela.onNode(hasSetTextAction() and hasText("Descrição (ex.: mercado)")).performTextReplacement("iFood")
+        tela.mainClock.advanceTimeBy(300)
+        print("17_form_evitavel")
+        clica("Salvar")
+        print("18_alice_evitavel")
+        clica("Quero ver o estrago")
+        print("19_evitaveis")
+        clicaDescricao("Voltar")
+        print("19b_quadro_principal")
+    }
+
+    /** O botão "Gasto evitável" fica no fim do formulário: dá para rolar até ele e tocar. */
+    @Test fun rolaAteGastoEvitavel() {
+        tela.setContent { TemaAlice { FormLancamento(Repositorio.doApp(tela.activity), Tipo.DESPESA, null, YearMonth.now()) {} } }
+        tela.onAllNodesWithText("Gasto evitável")[0].performScrollTo().performClick()
+        tela.onAllNodesWithText("Gasto evitável")[0].performScrollTo().assertIsDisplayed()
     }
 
     @Test fun gatinhoMoto() {

@@ -84,6 +84,7 @@ fun TelaMais(grupo: GrupoMais, mudarGrupo: (GrupoMais) -> Unit, mudarModo: (Bool
                 }
                 GrupoMais.Acompanhar -> {
                     ItemMenuMais("◔", "Gráficos", "Para onde vai e de onde vem o dinheiro") { abrir(Sub.GRAFICOS) }
+                    ItemMenuMais("◌", "Gastos evitáveis", "O que dava pra não ter gastado") { abrir(Sub.EVITAVEIS) }
                     ItemMenuMais("▥", "Balanço mensal", "Mês a mês: receitas, gastos e médias") { abrir(Sub.RELATORIO) }
                     ItemMenuMais("▦", "Calendário", "Transações e vencimentos por dia", ultimo = true) { abrir(Sub.CALENDARIO) }
                 }

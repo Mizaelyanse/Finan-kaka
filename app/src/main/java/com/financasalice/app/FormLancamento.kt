@@ -70,6 +70,11 @@ fun FormLancamento(repo: Repositorio, tipoInicial: Tipo, existente: Lancamento?,
     var parcelas by rememberSaveable { mutableIntStateOf(1) }
     var repetir by rememberSaveable { mutableStateOf(false) }
     var observacao by rememberSaveable { mutableStateOf(existente?.observacao ?: "") }
+    // Gasto evitável: palpite pela descrição, até a pessoa mexer no botão
+    var evitavelManual by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    val evitavel = Evitavel.podeSer(tipo) && (evitavelManual
+        ?: existente?.takeIf { Evitavel.normalizar(it.descricao) == Evitavel.normalizar(descricao) }?.evitavel
+        ?: Evitavel.palpite(descricao, d.lancamentos.filter { it.id != existente?.id }))
     var excluir by rememberSaveable { mutableStateOf(false) }
     var erro by rememberSaveable { mutableStateOf<String?>(null) }
 
@@ -104,6 +109,7 @@ fun FormLancamento(repo: Repositorio, tipoInicial: Tipo, existente: Lancamento?,
             fixaId = existente?.fixaId,
             faturaRef = existente?.faturaRef,
             observacao = observacao.trim(),
+            evitavel = evitavel,
         )
         when {
             existente != null -> repo.salvar(base)
@@ -192,6 +198,14 @@ fun FormLancamento(repo: Repositorio, tipoInicial: Tipo, existente: Lancamento?,
             }
             if (existente != null && existente.parcelas > 1) Text("Parcela ${existente.parcela} de ${existente.parcelas}", color = Cores.TextoSuave)
             if (existente?.fixaId != null) Text("Lançado por uma conta fixa.", color = Cores.TextoSuave, fontSize = 13.sp)
+
+            if (Evitavel.podeSer(tipo)) {
+                val grupo = Evitavel.grupo(descricao)
+                Interruptor(
+                    "Gasto evitável", evitavel,
+                    if (evitavel && grupo != null) "Reconhecido como ${grupo.rotulo.lowercase()}." else "Dava pra não ter gastado? Entra na conta do \"dava pra evitar\".",
+                ) { evitavelManual = it }
+            }
 
             Campo("Observação (opcional)", observacao, { observacao = it }, linhas = 2)
             erro?.let { Text(it, color = Cores.Despesa, fontWeight = FontWeight.SemiBold) }

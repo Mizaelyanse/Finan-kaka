@@ -112,6 +112,11 @@ object Preferencias {
     fun jaBrigou(ctx: Context, categoriaId: Long, mes: YearMonth, nivel: Int) = p(ctx).getBoolean(chave(categoriaId, mes, nivel), false)
     fun marcarBronca(ctx: Context, categoriaId: Long, mes: YearMonth, ate: Int) =
         p(ctx).edit().apply { (1..ate).forEach { putBoolean(chave(categoriaId, mes, it), true) } }.apply()
+
+    // Aviso de gasto evitável: só aparece de novo no mês quando o total alcança uma comparação maior
+    private fun chaveEvitavel(g: GrupoEvitavel, mes: YearMonth) = "evitavel_${g.name}_$mes"
+    fun jaAvisouEvitavel(ctx: Context, a: Evitavel.Alerta, mes: YearMonth) = p(ctx).getLong(chaveEvitavel(a.grupo, mes), 0) >= a.comparacao.valor
+    fun marcarEvitavel(ctx: Context, a: Evitavel.Alerta, mes: YearMonth) = p(ctx).edit().putLong(chaveEvitavel(a.grupo, mes), a.comparacao.valor).apply()
 }
 
 /** Telas internas, abertas por cima das abas. */
@@ -127,6 +132,7 @@ object Sub {
     const val GATINHO = "gatinho"
     const val GRAFICOS = "graficos"
     const val CALENDARIO = "calendario"
+    const val EVITAVEIS = "evitaveis"
     fun fatura(cartaoId: Long, mes: YearMonth) = "fatura:$cartaoId:$mes"
 }
 
@@ -164,6 +170,10 @@ fun App(tutorial: Boolean = false, fimTutorial: () -> Unit = {}) {
         } else bronca = null
     }
 
+    // Alice comentando o gasto evitável que acabou de ser salvo
+    var alerta by remember { mutableStateOf<Evitavel.Alerta?>(null) }
+    alerta?.let { a -> PopupEvitavel(a, verDetalhes = { alerta = null; sub = Sub.EVITAVEIS }) { alerta = null } }
+
     val mudarMes: (YearMonth) -> Unit = { mesTexto = it.toString(); repo.garantirFixas(it) }
     val abrirLancamento: (Lancamento) -> Unit = { formId = it.id; formTipo = it.tipo }
     val novo: (Tipo) -> Unit = { formId = null; formTipo = it; menuAberto = false }
@@ -181,6 +191,8 @@ fun App(tutorial: Boolean = false, fimTutorial: () -> Unit = {}) {
             if (aviso != null && nivel > 0 && !Preferencias.jaBrigou(ctx, aviso.categoriaId, m, nivel)) {
                 Preferencias.marcarBronca(ctx, aviso.categoriaId, m, nivel)
                 bronca = "${aviso.categoriaId}:$m:$nivel"
+            } else Evitavel.alertaPara(repo.dados, l)?.let { a -> // um pop-up por vez: a bronca tem prioridade
+                if (!Preferencias.jaAvisouEvitavel(ctx, a, m)) { Preferencias.marcarEvitavel(ctx, a, m); alerta = a }
             }
         }) { formTipo = null; formId = null }
         return
@@ -207,6 +219,7 @@ fun App(tutorial: Boolean = false, fimTutorial: () -> Unit = {}) {
             s == Sub.METAS -> TelaMetas(repo, oculto, voltar)
             s == Sub.GATINHO -> TelaGatinho(repo, voltar)
             s == Sub.GRAFICOS -> TelaGraficos(repo, mes, mudarMes, oculto, voltar)
+            s == Sub.EVITAVEIS -> TelaEvitaveis(repo, mes, mudarMes, oculto, voltar, abrirLancamento)
             s == Sub.CALENDARIO -> TelaCalendario(repo, mes, mudarMes, oculto, voltar, abrirLancamento)
             else -> sub = null
         }

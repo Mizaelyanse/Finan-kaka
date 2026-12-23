@@ -178,6 +178,9 @@ fun TelaPrincipal(
                 }
             }
 
+            // ---------- Gastos evitáveis ----------
+            QuadroEvitaveis(d, mes, oculto) { abrirSub(Sub.EVITAVEIS) }
+
             // ---------- Despesas por categoria ----------
             val gastos = Calculos.gastosPorCategoria(d, mes)
             TituloGrupo("Despesas por categoria")

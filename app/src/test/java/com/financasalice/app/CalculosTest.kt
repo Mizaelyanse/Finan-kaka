@@ -160,6 +160,66 @@ class CalculosTest {
         assertEquals(noite.first(), Alice.fala(r.dados, q.withHour(3), noite, sorte))
     }
 
+    @Test fun reconheceGastoEvitavel() {
+        val g = { t: String -> Evitavel.grupo(t) }
+        listOf("iFood", "Pizza de sexta", "Habib's", "AÇAÍ 500ml", "Uber Eats", "McDonald's").forEach { assertEquals(it, GrupoEvitavel.FAST_FOOD, g(it)) }
+        listOf("Uber centro", "99", "99 pop", "Táxi").forEach { assertEquals(it, GrupoEvitavel.CORRIDAS, g(it)) }
+        listOf("Shopee", "Mercado Livre").forEach { assertEquals(it, GrupoEvitavel.COMPRINHAS, g(it)) }
+        assertEquals(GrupoEvitavel.BESTEIRINHAS, g("Só um docinho"))
+        // Não confunde pedaço de palavra nem gasto necessário
+        listOf("Mercado do mês", "Aluguel", "Camiseta 99", "Farmácia", "Balança", "Uberlândia passagem", "").forEach { assertEquals(it, null, g(it)) }
+    }
+
+    @Test fun evitavelAprendeSomaECompara() {
+        val r = repo()
+        val banco = r.dados.contas[1].id
+        fun gasto(v: Long, n: String, data: LocalDate, ev: Boolean = true) =
+            Lancamento(0, Tipo.DESPESA, v, n, data, contaId = banco, evitavel = ev).also { r.adicionar(it) }
+        gasto(20_000, "iFood", dia(10, 10)); gasto(25_000, "Pizza", dia(11, 10))
+        // 450: passa do tênis (300). Outubro + novembro
+        val novembro = gasto(0 + 1_000, "iFood", dia(11, 12))
+        assertEquals(30_000L, Evitavel.alertaPara(r.dados, novembro)!!.comparacao.valor)
+        val ult = gasto(80_000, "ifood", dia(12, 1))
+        val a = Evitavel.alertaPara(r.dados, ult)!!
+        assertEquals(126_000L, a.total)
+        assertEquals("comprar um celular", a.comparacao.nome)
+        assertTrue(Evitavel.frase(a).contains("dava pra comprar um celular"))
+        // Não evitável nunca dispara, nem valor pequeno
+        assertEquals(null, Evitavel.alertaPara(r.dados, ult.copy(evitavel = false)))
+        assertEquals(null, Evitavel.alertaPara(r.dados, gasto(12_000, "Uber", dia(12, 2))))
+        val dez = YearMonth.of(2026, 12)
+        assertEquals(92_000L, Evitavel.total(r.dados, dez))
+        assertEquals(listOf(GrupoEvitavel.FAST_FOOD, GrupoEvitavel.CORRIDAS), Evitavel.porGrupo(r.dados, dez).map { it.grupo })
+        assertEquals(552_000L, Evitavel.economiaAno(92_000))
+        // Palpite: pela palavra; depois, pelo que a pessoa marcou da última vez
+        assertTrue(Evitavel.palpite("Uber", r.dados.lancamentos))
+        gasto(3_000, "Uber hospital", dia(12, 3), ev = false)
+        assertFalse(Evitavel.palpite("uber hospital", r.dados.lancamentos))
+        gasto(3_000, "Figurinha", dia(12, 3), ev = true)
+        assertTrue(Evitavel.palpite("FIGURINHA", r.dados.lancamentos))
+        assertFalse(Evitavel.palpite("Aluguel", r.dados.lancamentos))
+    }
+
+    @Test fun dadosAntigosGanhamGastoEvitavel() {
+        val r = repo()
+        val banco = r.dados.contas[1].id
+        r.adicionar(Lancamento(0, Tipo.DESPESA, 5_000, "iFood", dia(12, 1), contaId = banco))
+        r.adicionar(Lancamento(0, Tipo.DESPESA, 5_000, "Luz", dia(12, 1), contaId = banco))
+        r.adicionar(Lancamento(0, Tipo.RECEITA, 5_000, "Vendi doce", dia(12, 1), contaId = banco))
+        val antigo = org.json.JSONObject(r.exportar()).apply {
+            remove("comparacoes")
+            getJSONArray("lancamentos").let { l -> (0 until l.length()).forEach { l.getJSONObject(it).remove("evitavel") } }
+        }.toString()
+        val lido = Json.ler(antigo)
+        assertEquals(listOf(true, false, false), lido.lancamentos.map { it.evitavel })
+        assertEquals(Evitavel.comparacoesPadrao, lido.comparacoes)
+        // Comparações editadas voltam iguais no backup, inclusive se apagar todas
+        r.salvarComparacao(Evitavel.comparacoesPadrao[3], Comparacao("levar a Alice no parque", 40_000))
+        assertEquals(r.dados, Json.ler(r.exportar()))
+        r.dados.comparacoes.forEach { r.excluirComparacao(it) }
+        assertEquals(0, Json.ler(r.exportar()).comparacoes.size)
+    }
+
     @Test fun nivelDaBronca() {
         assertEquals(0, Calculos.nivelBronca(30_000, 30_000))
         assertEquals(1, Calculos.nivelBronca(30_001, 30_000))

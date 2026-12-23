@@ -28,7 +28,7 @@ object Json {
                 .put("data", l.data.toString()).talvez("categoriaId", l.categoriaId).talvez("contaId", l.contaId)
                 .talvez("contaDestinoId", l.contaDestinoId).talvez("cartaoId", l.cartaoId).put("pago", l.pago)
                 .put("parcela", l.parcela).put("parcelas", l.parcelas).talvez("grupo", l.grupo).talvez("fixaId", l.fixaId)
-                .talvez("faturaRef", l.faturaRef?.toString()).put("observacao", l.observacao)
+                .talvez("faturaRef", l.faturaRef?.toString()).put("observacao", l.observacao).put("evitavel", l.evitavel)
         })
         put("fixas", arr(d.fixas) { f ->
             JSONObject().put("id", f.id).put("descricao", f.descricao).put("valor", f.valor).put("dia", f.dia)
@@ -40,6 +40,7 @@ object Json {
                 .talvez("prazo", m.prazo?.toString())
         })
         put("orcamentos", arr(d.orcamentos) { o -> JSONObject().put("categoriaId", o.categoriaId).put("limite", o.limite) })
+        put("comparacoes", arr(d.comparacoes) { c -> JSONObject().put("nome", c.nome).put("valor", c.valor) })
         put("avisos", arr(d.avisos) { a -> JSONObject().put("categoriaId", a.categoriaId).put("limite", a.limite).put("ativo", a.ativo) })
     }.toString()
 
@@ -72,6 +73,9 @@ object Json {
                     fixaId = it.longOuNulo("fixaId"),
                     faturaRef = it.textoOuNulo("faturaRef")?.let(YearMonth::parse),
                     observacao = it.optString("observacao"),
+                    // Lançamento de antes dessa função existir: reconhece pela descrição
+                    evitavel = if (it.has("evitavel")) it.getBoolean("evitavel")
+                    else Evitavel.podeSer(Tipo.valueOf(it.getString("tipo"))) && it.longOuNulo("fixaId") == null && Evitavel.grupo(it.optString("descricao")) != null,
                 )
             },
             fixas = lista(o, "fixas") {
@@ -88,6 +92,7 @@ object Json {
                     it.textoOuNulo("prazo")?.let(LocalDate::parse))
             },
             orcamentos = lista(o, "orcamentos") { Orcamento(it.getLong("categoriaId"), it.getLong("limite")) },
+            comparacoes = if (o.has("comparacoes")) lista(o, "comparacoes") { Comparacao(it.getString("nome"), it.getLong("valor")) } else Evitavel.comparacoesPadrao,
             avisos = lista(o, "avisos") { AvisoGato(it.getLong("categoriaId"), it.getLong("limite"), it.optBoolean("ativo", true)) },
         )
         // Dados de antes da bronca do gatinho existir: ganham a regra padrão

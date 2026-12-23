@@ -21,7 +21,8 @@ app avisa e instala por cima, sem perder os dados.
 - **Planejamento**: limite de gasto por categoria e gráfico dos últimos 6 meses.
 - **Mais → Gerenciar**: contas, cartões (fatura, pagamento, limite), metas, categorias, contas fixas
   (lançadas sozinhas todo mês), backup/restaurar e planilha (CSV para Excel).
-- **Mais → Acompanhar**: gráficos por categoria, balanço mensal (12 meses) e calendário.
+- **Mais → Acompanhar**: gráficos por categoria, gastos evitáveis, balanço mensal (12 meses) e calendário.
+- **Gastos evitáveis**: reconhece iFood, Uber, Shopee... pela descrição, aprende com o que for marcado e compara com coisas reais.
 
 ## Telas
 
