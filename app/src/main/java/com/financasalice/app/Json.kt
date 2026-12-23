@@ -14,7 +14,7 @@ object Json {
         put("versao", VERSAO)
         put("proximoId", d.proximoId)
         put("contas", arr(d.contas) { c ->
-            JSONObject().put("id", c.id).put("nome", c.nome).put("saldoInicial", c.saldoInicial).put("arquivada", c.arquivada)
+            JSONObject().put("id", c.id).put("nome", c.nome).put("saldoInicial", c.saldoInicial).put("arquivada", c.arquivada).put("banco", c.banco)
         })
         put("cartoes", arr(d.cartoes) { c ->
             JSONObject().put("id", c.id).put("nome", c.nome).put("limite", c.limite)
@@ -49,7 +49,9 @@ object Json {
         require(o.optString("app") == "financas-alice") { "Este arquivo não é um backup do Finanças Digital." }
         val dados = Dados(
             proximoId = o.getLong("proximoId"),
-            contas = lista(o, "contas") { Conta(it.getLong("id"), it.getString("nome"), it.optLong("saldoInicial"), it.optBoolean("arquivada")) },
+            contas = lista(o, "contas") { Conta(it.getLong("id"), it.getString("nome"), it.optLong("saldoInicial"), it.optBoolean("arquivada"),
+                // Conta de antes dos ícones: descobre o banco pelo nome
+                it.textoOuNulo("banco") ?: Bancos.reconhecer(it.getString("nome"))) },
             cartoes = lista(o, "cartoes") {
                 Cartao(it.getLong("id"), it.getString("nome"), it.optLong("limite"), it.optInt("diaFechamento", 1),
                     it.optInt("diaVencimento", 10), it.optBoolean("arquivado"))

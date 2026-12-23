@@ -7,6 +7,12 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
@@ -15,6 +21,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import org.junit.Assert.assertEquals
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
@@ -49,7 +56,7 @@ class PrintsTest {
         val d0 = r.dados
         val carteira = d0.contas[0]
         val banco = d0.contas[1]
-        r.salvarConta(banco.copy(nome = "Nubank", saldoInicial = 250_000))
+        r.salvarConta(banco.copy(nome = "Nubank", banco = "nubank", saldoInicial = 250_000))
         r.salvarConta(carteira.copy(saldoInicial = 18_000))
         r.salvarConta(Conta(0, "Poupança", 600_000))
         r.salvarCartao(Cartao(0, "Cartão Nubank", 400_000, 5, 12))
@@ -167,6 +174,32 @@ class PrintsTest {
         val c = Categoria(1, "Alimentação", true, 0xFFC9A66B)
         tela.setContent { TemaAlice { PopupGatinho(c, 34_250, 30_000) {} } }
         print("14_bronca_gatinho")
+    }
+
+    // Diálogo com campo de texto nunca termina no Robolectric: a lista e os campos são testados em separado.
+    @Test fun listaDeBancos() {
+        var escolhido = ""
+        tela.setContent { TemaAlice { EscolherBanco({}) { escolhido = it } } }
+        print("27_escolher_banco")
+        tela.onAllNodesWithText("Itaú")[0].performClick()
+        assertEquals("itau", escolhido)
+    }
+
+    @Test fun camposDaConta() {
+        var trocou = false
+        tela.mainClock.autoAdvance = false
+        tela.setContent { TemaAlice { Box(Modifier.fillMaxSize().background(Cores.CartaoAlto).padding(24.dp)) { CamposConta("itau", { trocou = true }, "Itaú", {}, 125_000, {}, false, {}) } } }
+        print("28_conta_itau")
+        clica("Banco")
+        assertEquals(true, trocou)
+    }
+
+    @Test fun contasComIcone() {
+        Alice.jaFalou = true
+        val r = Repositorio.doApp(tela.activity)
+        r.salvarConta(Conta(0, "Itaú", 125_000, banco = "itau")); r.salvarConta(Conta(0, "Caixa", 40_000, banco = "caixa"))
+        abrir()
+        print("29_contas_com_icone")
     }
 
     /** Filtro por cor da categoria (pedido de usuária): toca na cor e vê só aquela categoria. */

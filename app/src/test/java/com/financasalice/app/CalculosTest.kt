@@ -237,6 +237,24 @@ class CalculosTest {
         assertTrue(CoresCategoria.paleta.all { CoresCategoria.atual(it) == it })
     }
 
+    @Test fun bancoDaConta() {
+        mapOf("Nubank" to "nubank", "Conta Itaú da Ana" to "itau", "Banco do Brasil" to "bb", "Caixa Tem" to "caixa", "Carteira" to "carteira",
+            "Mercado Pago" to "mercadopago", "Poupança" to Bancos.OUTRO, "Internet" to Bancos.OUTRO, "Banco" to Bancos.OUTRO)
+            .forEach { (nome, id) -> assertEquals(nome, id, Bancos.reconhecer(nome)) }
+        assertEquals(Bancos.lista.size, Bancos.lista.map { it.id }.toSet().size)
+        assertEquals(Bancos.lista.size, Bancos.lista.map { it.sigla }.toSet().size)
+        // Nome: preenche, troca junto com o banco, mas respeita o que a pessoa escreveu
+        assertEquals("Nubank", Bancos.nomeAoEscolher("", Bancos.OUTRO, "nubank"))
+        assertEquals("Itaú", Bancos.nomeAoEscolher("Nubank", "nubank", "itau"))
+        assertEquals("Conta da Ana", Bancos.nomeAoEscolher("Conta da Ana", "nubank", "itau"))
+        // Escolha salva volta igual; arquivo antigo descobre pelo nome
+        val r = repo()
+        r.salvarConta(Conta(0, "Salário", banco = "inter")); r.salvarConta(Conta(0, "Meu Nubank"))
+        assertEquals(r.dados, Json.ler(r.exportar()))
+        val antigo = org.json.JSONObject(r.exportar()).apply { getJSONArray("contas").let { l -> (0 until l.length()).forEach { l.getJSONObject(it).remove("banco") } } }.toString()
+        assertEquals(listOf("carteira", Bancos.OUTRO, Bancos.OUTRO, "nubank"), Json.ler(antigo).contas.map { it.banco })
+    }
+
     @Test fun nivelDaBronca() {
         assertEquals(0, Calculos.nivelBronca(30_000, 30_000))
         assertEquals(1, Calculos.nivelBronca(30_001, 30_000))

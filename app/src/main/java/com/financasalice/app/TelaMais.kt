@@ -134,8 +134,9 @@ private fun ItemMenuMais(icone: String, titulo: String, sub: String, ultimo: Boo
 }
 
 @Composable
-fun ItemLista(titulo: String, sub: String? = null, direita: String? = null, corDireita: Color = Cores.Texto, tocar: () -> Unit) {
+fun ItemLista(titulo: String, sub: String? = null, direita: String? = null, corDireita: Color = Cores.Texto, icone: (@Composable () -> Unit)? = null, tocar: () -> Unit) {
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(onClick = tocar).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (icone != null) { icone(); Spacer(Modifier.width(14.dp)) }
         Column(Modifier.weight(1f)) {
             Text(titulo, fontWeight = FontWeight.SemiBold)
             if (sub != null) Text(sub, color = Cores.TextoSuave, fontSize = 12.sp)
@@ -178,12 +179,12 @@ fun TelaContas(repo: Repositorio, oculto: Boolean, voltar: () -> Unit) {
             if (ativas.isEmpty()) Vazio("Nenhuma conta.")
             ativas.forEach { c ->
                 val s = Calculos.saldoConta(d, c, hoje)
-                ItemLista(c.nome, "Toque para editar", Formato.moeda(s, oculto), if (s < 0) Cores.Despesa else Cores.Texto) { editando = c }
+                ItemLista(c.nome, "Toque para editar", Formato.moeda(s, oculto), if (s < 0) Cores.Despesa else Cores.Texto, icone = { IconeBanco(c.banco) }) { editando = c }
             }
         }
         val arquivadas = d.contas.filter { it.arquivada }
         if (arquivadas.isNotEmpty()) Bloco(titulo = "Arquivadas") {
-            arquivadas.forEach { c -> ItemLista(c.nome, "Arquivada · toque para reativar") { repo.salvarConta(c.copy(arquivada = false)) } }
+            arquivadas.forEach { c -> ItemLista(c.nome, "Arquivada · toque para reativar", icone = { IconeBanco(c.banco) }) { repo.salvarConta(c.copy(arquivada = false)) } }
         }
         BotaoSecundario("+ Nova conta") { nova = true }
     }
@@ -201,28 +202,51 @@ fun TelaContas(repo: Repositorio, oculto: Boolean, voltar: () -> Unit) {
     }
 }
 
+/** Campos do cadastro de conta (separados do diálogo para dar para testar). */
+@Composable
+internal fun CamposConta(
+    banco: String, trocarBanco: () -> Unit, nome: String, mudarNome: (String) -> Unit,
+    saldo: Centavos, mudarSaldo: (Centavos) -> Unit, negativo: Boolean, mudarNegativo: (Boolean) -> Unit, fim: @Composable () -> Unit = {},
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        CampoClicavel("Banco", Bancos.porId(banco)?.nome ?: "Outro", icone = { IconeBanco(banco, 32) }, tocar = trocarBanco)
+        Campo("Nome da conta", nome, mudarNome)
+        CampoValor("Saldo inicial", kotlin.math.abs(saldo), mudarSaldo)
+        Interruptor("Saldo negativo", negativo, mudar = mudarNegativo)
+        Text("Saldo que a conta tinha antes de começar a usar o app.", color = Cores.TextoSuave, fontSize = 12.sp)
+        fim()
+    }
+}
+
 @Composable
 fun EditarConta(conta: Conta?, fechar: () -> Unit, excluir: ((Conta) -> Unit)? = null, salvar: (Conta) -> Unit) {
     var nome by rememberSaveable { mutableStateOf(conta?.nome ?: "") }
     var saldo by rememberSaveable { mutableLongStateOf(conta?.saldoInicial ?: 0L) }
     var negativo by rememberSaveable { mutableStateOf((conta?.saldoInicial ?: 0L) < 0) }
+    var banco by rememberSaveable { mutableStateOf(conta?.banco ?: Bancos.OUTRO) }
+    // Conta nova começa pela lista de bancos
+    var escolhendo by rememberSaveable { mutableStateOf(conta == null) }
+    if (escolhendo) {
+        EscolherBanco(fechar = { escolhendo = false }) { id ->
+            nome = Bancos.nomeAoEscolher(nome, banco, id)
+            banco = id
+            escolhendo = false
+        }
+        return
+    }
     AlertDialog(
         onDismissRequest = fechar,
         containerColor = Cores.CartaoAlto,
         title = { Text(if (conta == null) "Nova conta" else "Editar conta", fontWeight = FontWeight.Bold) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Campo("Nome (ex.: Nubank, Poupança)", nome, { nome = it })
-                CampoValor("Saldo inicial", kotlin.math.abs(saldo), { saldo = it })
-                Interruptor("Saldo negativo", negativo) { negativo = it }
-                Text("Saldo que a conta tinha antes de começar a usar o app.", color = Cores.TextoSuave, fontSize = 12.sp)
+            CamposConta(banco, { escolhendo = true }, nome, { nome = it }, saldo, { saldo = it }, negativo, { negativo = it }) {
                 if (conta != null && excluir != null) TextButton(onClick = { excluir(conta) }) { Text("Excluir conta", color = Cores.Despesa) }
             }
         },
         confirmButton = {
             TextButton(enabled = nome.isNotBlank(), onClick = {
                 val v = kotlin.math.abs(saldo) * if (negativo) -1 else 1
-                salvar((conta ?: Conta(0, "")).copy(nome = nome.trim(), saldoInicial = v))
+                salvar((conta ?: Conta(0, "")).copy(nome = nome.trim(), saldoInicial = v, banco = banco))
             }) { Text("Salvar") }
         },
         dismissButton = { TextButton(onClick = fechar) { Text("Cancelar") } },
@@ -349,7 +373,7 @@ fun TelaFatura(repo: Repositorio, cartao: Cartao, mes: YearMonth, oculto: Boolea
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     CampoValor("Valor pago", valor, { valor = it })
-                    Seletor("Pago com a conta", contas, d.conta(contaId), { it.nome }, { contaId = it.id })
+                    Seletor("Pago com a conta", contas, d.conta(contaId), { it.nome }, { contaId = it.id }, icone = { IconeBanco(it.banco, 26) })
                     CampoData("Data do pagamento", data, { data = it })
                     Text("Pode pagar só uma parte: o resto continua em aberto.", color = Cores.TextoSuave, fontSize = 12.sp)
                 }
@@ -491,7 +515,7 @@ private fun EditarFixa(d: Dados, f: ContaFixa?, fechar: () -> Unit, excluir: (Co
                 CampoValor("Valor", valor, { valor = it })
                 Seletor("Dia do mês", (1..31).toList(), dia, { "Todo dia $it" }, { dia = it })
                 Seletor("Categoria", d.categorias.filter { it.despesa == despesa }, d.categoria(categoriaId), { it.nome }, { categoriaId = it.id })
-                Seletor(if (despesa) "Sai da conta" else "Entra na conta", d.contas.filter { !it.arquivada }, d.conta(contaId), { it.nome }, { contaId = it.id })
+                Seletor(if (despesa) "Sai da conta" else "Entra na conta", d.contas.filter { !it.arquivada }, d.conta(contaId), { it.nome }, { contaId = it.id }, icone = { IconeBanco(it.banco, 26) })
                 if (f != null) Interruptor("Ativa", ativa, if (ativa) null else "Pausada: não lança nos próximos meses.") { ativa = it }
                 if (f != null) Text("Mudanças valem para os próximos meses.", color = Cores.TextoSuave, fontSize = 12.sp)
                 if (f != null) TextButton(onClick = { excluir(f) }) { Text("Excluir conta fixa", color = Cores.Despesa) }

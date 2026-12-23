@@ -169,10 +169,10 @@ fun FormLancamento(repo: Repositorio, tipoInicial: Tipo, existente: Lancamento?,
                     }
                 }
                 Tipo.TRANSFERENCIA -> {
-                    Seletor("De (sai desta conta)", contasAtivas, d.conta(contaId), { it.nome }, { contaId = it.id })
-                    Seletor("Para (entra nesta conta)", contasAtivas, d.conta(destinoId), { it.nome }, { destinoId = it.id })
+                    Seletor("De (sai desta conta)", contasAtivas, d.conta(contaId), { it.nome }, { contaId = it.id }, icone = { IconeBanco(it.banco, 26) })
+                    Seletor("Para (entra nesta conta)", contasAtivas, d.conta(destinoId), { it.nome }, { destinoId = it.id }, icone = { IconeBanco(it.banco, 26) })
                 }
-                else -> Seletor(if (tipo == Tipo.RECEITA) "Entra na conta" else "Sai da conta", contasAtivas, d.conta(contaId), { it.nome }, { contaId = it.id })
+                else -> Seletor(if (tipo == Tipo.RECEITA) "Entra na conta" else "Sai da conta", contasAtivas, d.conta(contaId), { it.nome }, { contaId = it.id }, icone = { IconeBanco(it.banco, 26) })
             }
 
             CampoData(if (tipo == Tipo.DESPESA_CARTAO) "Data da compra" else "Data", data, {

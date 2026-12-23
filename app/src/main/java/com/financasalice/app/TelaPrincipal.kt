@@ -125,10 +125,7 @@ fun TelaPrincipal(
                 contas.forEachIndexed { i, c ->
                     val s = Calculos.saldoConta(d, c, ate)
                     Row(Modifier.fillMaxWidth().clickable { abrirSub(Sub.CONTAS) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            "$", color = Color.White, fontWeight = FontWeight.Bold,
-                            modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Cores.Destaque).padding(horizontal = 10.dp, vertical = 3.dp),
-                        )
+                        IconeBanco(c.banco, 40)
                         Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f)) {
                             Text(c.nome, fontWeight = FontWeight.SemiBold)

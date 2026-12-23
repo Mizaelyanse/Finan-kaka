@@ -19,6 +19,7 @@ data class Conta(
     val nome: String,
     val saldoInicial: Centavos = 0,
     val arquivada: Boolean = false,
+    val banco: String = Bancos.OUTRO, // id em Bancos.lista
 )
 
 data class Cartao(
@@ -115,7 +116,7 @@ data class Dados(
         /** Primeira abertura: contas e categorias prontas para usar. */
         fun inicial(): Dados {
             var id = 1L
-            val contas = listOf(Conta(id++, "Carteira"), Conta(id++, "Banco"))
+            val contas = listOf(Conta(id++, "Carteira", banco = "carteira"), Conta(id++, "Banco"))
             val desp = listOf(
                 "Moradia" to 0xFFE6B800, "Mercado" to 0xFF2EAD5B, "Alimentação" to 0xFFFF7A00,
                 "Transporte" to 0xFF2F80ED, "Contas da casa" to 0xFF8D6E63, "Saúde" to 0xFFE5383B,

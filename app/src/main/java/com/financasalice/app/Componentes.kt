@@ -218,13 +218,13 @@ fun CampoValor(rotulo: String, centavos: Centavos, mudar: (Centavos) -> Unit, mo
 
 /** Campo que abre uma lista de opções. */
 @Composable
-fun <T> Seletor(rotulo: String, opcoes: List<T>, escolhido: T?, nome: (T) -> String, escolher: (T) -> Unit, modifier: Modifier = Modifier) {
+fun <T> Seletor(rotulo: String, opcoes: List<T>, escolhido: T?, nome: (T) -> String, escolher: (T) -> Unit, modifier: Modifier = Modifier, icone: (@Composable (T) -> Unit)? = null) {
     var aberto by remember { mutableStateOf(false) }
     Box(modifier.fillMaxWidth()) {
-        CampoClicavel(rotulo, escolhido?.let(nome) ?: "Escolher") { aberto = true }
+        CampoClicavel(rotulo, escolhido?.let(nome) ?: "Escolher", icone = if (icone != null && escolhido != null) ({ icone(escolhido) }) else null) { aberto = true }
         DropdownMenu(aberto, { aberto = false }, modifier = Modifier.background(Cores.CartaoAlto)) {
             opcoes.forEach { o ->
-                DropdownMenuItem(text = { Text(nome(o)) }, onClick = { escolher(o); aberto = false })
+                DropdownMenuItem(text = { Text(nome(o)) }, leadingIcon = icone?.let { f -> { f(o) } }, onClick = { escolher(o); aberto = false })
             }
         }
     }
@@ -232,13 +232,14 @@ fun <T> Seletor(rotulo: String, opcoes: List<T>, escolhido: T?, nome: (T) -> Str
 
 /** Parece um campo de texto, mas abre algo ao tocar (data, lista). */
 @Composable
-fun CampoClicavel(rotulo: String, valor: String, modifier: Modifier = Modifier, tocar: () -> Unit) {
+fun CampoClicavel(rotulo: String, valor: String, modifier: Modifier = Modifier, icone: (@Composable () -> Unit)? = null, tocar: () -> Unit) {
     Column(
         modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).border(1.dp, Cores.Borda, RoundedCornerShape(12.dp))
             .clickable(onClick = tocar).padding(horizontal = 16.dp, vertical = 10.dp),
     ) {
         Text(rotulo, style = MaterialTheme.typography.labelSmall, color = Cores.TextoSuave)
         Row(verticalAlignment = Alignment.CenterVertically) {
+            if (icone != null) { icone(); Spacer(Modifier.width(10.dp)) }
             Text(valor, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
             Icon(Icons.Filled.ArrowDropDown, contentDescription = null, tint = Cores.TextoSuave)
         }
