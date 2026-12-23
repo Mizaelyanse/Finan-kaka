@@ -49,7 +49,6 @@ private const val SEM_CATEGORIA = 0L
 fun TelaLancamentos(repo: Repositorio, mes: YearMonth, mudarMes: (YearMonth) -> Unit, oculto: Boolean, abrir: (Lancamento) -> Unit) {
     val d = repo.dados
     var filtro by rememberSaveable { mutableStateOf(Filtro.Todos) }
-    var busca by rememberSaveable { mutableStateOf("") }
     var categoria by rememberSaveable { mutableStateOf<Long?>(null) } // null = todas
 
     val doMes = d.lancamentos.filter { Calculos.doMes(it, mes) }
@@ -65,9 +64,8 @@ fun TelaLancamentos(repo: Repositorio, mes: YearMonth, mudarMes: (YearMonth) -> 
     // Só as categorias usadas no mês, sempre na mesma ordem (a dos cadastros)
     val usadas = doTipo.map { it.categoriaId ?: SEM_CATEGORIA }.toSet() + setOfNotNull(categoria)
     val categorias = d.categorias.filter { it.id in usadas }.map { it.id } + listOf(SEM_CATEGORIA).filter { it in usadas }
-    val lista = doTipo.filter { categoria == null || (it.categoriaId ?: SEM_CATEGORIA) == categoria }.filter { l ->
-        busca.isBlank() || listOf(l.descricao, d.categoria(l.categoriaId)?.nome.orEmpty(), l.observacao).any { it.contains(busca.trim(), ignoreCase = true) }
-    }.sortedWith(compareByDescending<Lancamento> { it.data }.thenByDescending { it.id })
+    val lista = doTipo.filter { categoria == null || (it.categoriaId ?: SEM_CATEGORIA) == categoria }
+        .sortedWith(compareByDescending<Lancamento> { it.data }.thenByDescending { it.id })
 
     val entradas = doMes.filter { it.tipo == Tipo.RECEITA }.sumOf { it.valor }
     val saidas = Calculos.gastos(d, mes)
@@ -97,14 +95,9 @@ fun TelaLancamentos(repo: Repositorio, mes: YearMonth, mudarMes: (YearMonth) -> 
             }
         }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 14.dp, end = 14.dp, bottom = 100.dp)) {
-            item {
-                Spacer(Modifier.height(12.dp))
-                Campo("Buscar", busca, { busca = it })
-                Spacer(Modifier.height(10.dp))
-            }
             // Filtros grudados no topo: continuam à mão enquanto a lista rola
             stickyHeader(key = "filtros") {
-                Column(Modifier.fillMaxWidth().background(Cores.Fundo).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.fillMaxWidth().background(Cores.Fundo).padding(top = 12.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Filtro.entries.forEach { f -> PilulaFiltro(f.rotulo, f == filtro) { filtro = f } }
                     }
