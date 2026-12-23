@@ -29,7 +29,8 @@ object Cores {
     val Borda get() = c(0xFFE6E8EB, 0xFF2F3431)
     val Texto get() = c(0xFF111113, 0xFFEDEFEE)
     val TextoSuave get() = c(0xFF6B6B72, 0xFFA0A7A3)
-    val TextoApagado get() = c(0xFFA1A1AA, 0xFF6B726E)
+    val TextoApagado get() = c(0xFF72727A, 0xFF8A918D) // o mais claro que ainda dá para ler bem
+    val Enfeite get() = c(0xFFA1A1AA, 0xFF6B726E) // setinhas e desenhos: nunca em texto
 
     // Barras (topo, abas e cabeçalho da Principal)
     val Barra get() = c(0xFFFFFFFF, 0xFF1D201E)
@@ -45,7 +46,8 @@ object Cores {
     val Despesa get() = c(0xFFD93B30, 0xFFF0645A)
     val Cartao2 get() = c(0xFF52525B, 0xFFA7A7B0) // cartão de crédito
     val Transferencia get() = c(0xFF71717A, 0xFF9A9AA3)
-    val Aviso get() = c(0xFFC98A12, 0xFFE0B15A)
+    val Aviso get() = c(0xFFC98A12, 0xFFE0B15A) // bolinhas e barras
+    val AvisoTexto get() = c(0xFF9A6200, 0xFFE0B15A)
 }
 
 @Composable

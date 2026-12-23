@@ -81,7 +81,7 @@ fun TelaPlanejamento(repo: Repositorio, mes: YearMonth, mudarMes: (YearMonth) ->
                             Spacer(Modifier.height(6.dp))
                             Progresso(gasto.toFloat() / limite, corUso(gasto, limite), altura = 6.dp)
                             if (gasto > limite) Text("Passou ${Formato.moeda(gasto - limite, oculto)}", color = Cores.Despesa, fontSize = 12.sp)
-                            else if (gasto * 100 >= limite * 80) Text("Perto do limite", color = Cores.Aviso, fontSize = 12.sp)
+                            else if (gasto * 100 >= limite * 80) Text("Perto do limite", color = Cores.AvisoTexto, fontSize = 12.sp)
                         }
                     }
                 }

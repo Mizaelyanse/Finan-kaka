@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -39,6 +40,7 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,19 +53,40 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
+
+/** Texto de uma linha que diminui a letra até caber (celular estreito ou letra grande), em vez de cortar. */
+@Composable
+fun TextoQueCabe(texto: String, tamanho: TextUnit, modifier: Modifier = Modifier, cor: Color = Color.Unspecified, peso: FontWeight? = null, entrelinha: TextUnit = TextUnit.Unspecified) {
+    val medidor = rememberTextMeasurer()
+    val estilo = LocalTextStyle.current.merge(TextStyle(fontSize = tamanho, fontWeight = peso, letterSpacing = 0.sp))
+    val densidade = LocalDensity.current
+    BoxWithConstraints(modifier) {
+        val largura = constraints.maxWidth
+        val cabe = remember(texto, estilo, largura, densidade) {
+            var t = tamanho.value
+            while (t > 7f && medidor.measure(texto, estilo.copy(fontSize = t.sp), maxLines = 1, softWrap = false).size.width > largura) t *= 0.95f
+            t.sp
+        }
+        Text(texto, color = cor, fontSize = cabe, fontWeight = peso, letterSpacing = 0.sp, lineHeight = entrelinha, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
 
 /** Bloco com fundo cinza escuro e cantos arredondados (o "card" do app). */
 @Composable
@@ -280,7 +303,7 @@ fun <T> Segmentos(opcoes: List<T>, escolhido: T, nome: (T) -> String, escolher: 
                     .clickable { escolher(o) }.padding(vertical = 10.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(nome(o), color = if (sel) Cores.SobreDestaque else Cores.TextoSuave, fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
+                TextoQueCabe(nome(o), 16.sp, Modifier.padding(horizontal = 3.dp), if (sel) Cores.SobreDestaque else Cores.TextoSuave, if (sel) FontWeight.Bold else FontWeight.Normal)
             }
         }
     }

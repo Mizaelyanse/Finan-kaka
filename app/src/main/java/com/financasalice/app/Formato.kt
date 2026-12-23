@@ -23,13 +23,13 @@ object Formato {
 
     fun numero(c: Centavos): String = NumberFormat.getNumberInstance(br).apply { minimumFractionDigits = 2; maximumFractionDigits = 2; isGroupingUsed = false }.format(c / 100.0)
 
-    fun mes(m: YearMonth, comAno: Boolean = m.year != YearMonth.now().year) = nomesMes[m.monthValue - 1] + if (comAno) " ${m.year}" else ""
+    fun mes(m: YearMonth, comAno: Boolean = m.year != YearMonth.from(Relogio.hoje).year) = nomesMes[m.monthValue - 1] + if (comAno) " ${m.year}" else ""
     fun mesCurto(m: YearMonth) = nomesMes[m.monthValue - 1].take(3).lowercase() + "/" + (m.year % 100).toString().padStart(2, '0')
     fun data(d: LocalDate): String = d.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
     fun diaMes(d: LocalDate): String = d.format(DateTimeFormatter.ofPattern("dd/MM"))
 
     /** "Hoje", "Ontem" ou "terça, 15 de dezembro". */
-    fun diaPorExtenso(d: LocalDate, hoje: LocalDate = LocalDate.now()): String = when (d) {
+    fun diaPorExtenso(d: LocalDate, hoje: LocalDate = Relogio.hoje): String = when (d) {
         hoje -> "Hoje"
         hoje.minusDays(1) -> "Ontem"
         hoje.plusDays(1) -> "Amanhã"

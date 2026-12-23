@@ -44,7 +44,7 @@ fun QuadroEvitaveis(d: Dados, mes: YearMonth, oculto: Boolean, abrir: () -> Unit
     if (grupos.isEmpty()) return
     val total = grupos.sumOf { it.total }
     TituloGrupo("Dava pra evitar?")
-    Bloco(titulo = "Gastos evitáveis", acao = { Text(Formato.moeda(total, oculto), color = Cores.Aviso, fontWeight = FontWeight.Bold) }) {
+    Bloco(titulo = "Gastos evitáveis", acao = { Text(Formato.moeda(total, oculto), color = Cores.AvisoTexto, fontWeight = FontWeight.Bold) }) {
         grupos.take(3).forEach { g ->
             LinhaValor("${g.grupo.rotulo} · ${g.vezes}x", Formato.moeda(g.total, oculto), bolinha = Cores.Aviso, tocar = abrir)
         }
@@ -82,7 +82,7 @@ fun TelaEvitaveis(repo: Repositorio, mes: YearMonth, mudarMes: (YearMonth) -> Un
                     Vazio("O app reconhece sozinho coisas como iFood, Uber e Shopee pela descrição. Você também pode marcar qualquer despesa como evitável no formulário.")
                 } else {
                     Text("Dava pra ter evitado", color = Cores.TextoSuave, fontSize = 13.sp)
-                    Text(Formato.moeda(total, oculto), color = Cores.Aviso, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                    Text(Formato.moeda(total, oculto), color = Cores.AvisoTexto, fontSize = 30.sp, fontWeight = FontWeight.Bold)
                     val gastos = Calculos.gastos(d, mes)
                     if (gastos > 0) Text("${total * 100 / gastos}% de tudo que você gastou no mês", color = Cores.TextoSuave, fontSize = 13.sp)
                     Evitavel.davaPra(d, total)?.let {
@@ -94,7 +94,7 @@ fun TelaEvitaveis(repo: Repositorio, mes: YearMonth, mudarMes: (YearMonth) -> Un
                 }
             }
             grupos.forEach { g ->
-                Bloco(titulo = g.grupo.rotulo, acao = { Text(Formato.moeda(g.total, oculto), color = Cores.Aviso, fontWeight = FontWeight.Bold) }) {
+                Bloco(titulo = g.grupo.rotulo, acao = { Text(Formato.moeda(g.total, oculto), color = Cores.AvisoTexto, fontWeight = FontWeight.Bold) }) {
                     Text(
                         if (g.vezes == 1) "1 vez no mês" else "${g.vezes} vezes no mês · média de ${Formato.moeda(g.media, oculto)}",
                         color = Cores.TextoSuave, fontSize = 13.sp,

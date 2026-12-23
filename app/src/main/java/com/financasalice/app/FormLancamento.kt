@@ -52,7 +52,7 @@ private val tiposEscolha = listOf(Tipo.DESPESA, Tipo.RECEITA, Tipo.DESPESA_CARTA
 @Composable
 fun FormLancamento(repo: Repositorio, tipoInicial: Tipo, existente: Lancamento?, mesPadrao: YearMonth, salvo: (Lancamento) -> Unit = {}, fechar: () -> Unit) {
     val d = repo.dados
-    val hoje = LocalDate.now()
+    val hoje = Relogio.hoje
     val dataPadrao = if (mesPadrao == YearMonth.from(hoje)) hoje else mesPadrao.atDay(hoje.dayOfMonth.coerceAtMost(mesPadrao.lengthOfMonth()))
     val contasAtivas = d.contas.filter { !it.arquivada || it.id == existente?.contaId || it.id == existente?.contaDestinoId }
     val cartoesAtivos = d.cartoes.filter { !it.arquivado || it.id == existente?.cartaoId }
@@ -110,6 +110,7 @@ fun FormLancamento(repo: Repositorio, tipoInicial: Tipo, existente: Lancamento?,
             faturaRef = existente?.faturaRef,
             observacao = observacao.trim(),
             evitavel = evitavel,
+            pagoEm = existente?.pagoEm?.takeIf { existente.data == data },
         )
         when {
             existente != null -> repo.salvar(base)
@@ -160,11 +161,12 @@ fun FormLancamento(repo: Repositorio, tipoInicial: Tipo, existente: Lancamento?,
 
             when (tipo) {
                 Tipo.DESPESA_CARTAO -> {
-                    if (cartoesAtivos.isEmpty()) Text("Nenhum cartão cadastrado. Cadastre em Mais → Cartões de crédito.", color = Cores.Aviso)
+                    if (cartoesAtivos.isEmpty()) Text("Nenhum cartão cadastrado. Cadastre em Mais → Cartões de crédito.", color = Cores.AvisoTexto)
                     else {
                         Seletor("Cartão", cartoesAtivos, d.cartao(cartaoId), { it.nome }, { cartaoId = it.id })
                         d.cartao(cartaoId)?.let { c ->
-                            Text("Entra na fatura de ${Formato.mes(Calculos.mesFatura(c, data), true).lowercase()}", color = Cores.TextoSuave, fontSize = 13.sp)
+                            val fatura = existente?.takeIf { it.data == data && it.cartaoId == c.id }?.faturaRef ?: Calculos.mesFatura(c, data)
+                            Text("Entra na fatura de ${Formato.mes(fatura, true).lowercase()}", color = Cores.TextoSuave, fontSize = 13.sp)
                         }
                     }
                 }
@@ -181,7 +183,11 @@ fun FormLancamento(repo: Repositorio, tipoInicial: Tipo, existente: Lancamento?,
             })
 
             if (tipo == Tipo.RECEITA || tipo == Tipo.DESPESA) {
-                Interruptor(if (tipo == Tipo.RECEITA) "Já recebido" else "Já pago", pago, if (pago) null else "Fica em \"a pagar\" e não mexe no saldo até marcar como pago.") { pago = it }
+                Interruptor(if (tipo == Tipo.RECEITA) "Já recebido" else "Já pago", pago, when {
+                    !pago -> "Fica em \"a pagar\" e não mexe no saldo até marcar como pago."
+                    data.isAfter(hoje) -> "Já conta no saldo, mesmo vencendo depois."
+                    else -> null
+                }) { pago = it }
                 if (existente == null) Interruptor("Repetir todo mês", repetir, "Vira uma conta fixa: o app lança sozinho todo mês (edite em Mais → Contas fixas).") { repetir = it }
             }
 
@@ -244,7 +250,7 @@ fun Interruptor(texto: String, ligado: Boolean, ajuda: String? = null, mudar: (B
             ligado, mudar,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = Color.White, checkedTrackColor = Cores.Destaque,
-                uncheckedThumbColor = Cores.TextoApagado, uncheckedTrackColor = Cores.Cartao, uncheckedBorderColor = Cores.Borda,
+                uncheckedThumbColor = Cores.Enfeite, uncheckedTrackColor = Cores.Cartao, uncheckedBorderColor = Cores.Borda,
             ),
         )
     }

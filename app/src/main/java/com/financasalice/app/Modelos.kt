@@ -53,9 +53,10 @@ data class Lancamento(
     val parcelas: Int = 1,
     val grupo: Long? = null, // parcelas da mesma compra
     val fixaId: Long? = null, // gerado por uma conta fixa
-    val faturaRef: YearMonth? = null, // pagamento de fatura: qual fatura (mês do vencimento)
+    val faturaRef: YearMonth? = null, // compra no cartão e pagamento de fatura: qual fatura (mês do vencimento)
     val observacao: String = "",
     val evitavel: Boolean = false, // dava para não ter gastado (ver Evitavel)
+    val pagoEm: LocalDate? = null, // pago antes do vencimento: o dia em que mexeu no saldo
 )
 
 /** Conta fixa (aluguel, luz, salário...): o app cria o lançamento de cada mês sozinho. */

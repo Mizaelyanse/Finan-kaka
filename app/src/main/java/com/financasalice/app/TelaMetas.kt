@@ -33,7 +33,7 @@ fun TelaMetas(repo: Repositorio, oculto: Boolean, voltar: () -> Unit) {
     var editando by remember { mutableStateOf<Meta?>(null) }
     var nova by rememberSaveable { mutableStateOf(false) }
     var movendo by remember { mutableStateOf<Pair<Meta, Boolean>?>(null) } // meta, guardar(true)/retirar(false)
-    val hoje = LocalDate.now()
+    val hoje = Relogio.hoje
 
     Column(Modifier.fillMaxSize().background(Cores.Fundo)) {
         Topo("Metas", voltar)
@@ -110,7 +110,7 @@ private fun EditarMeta(meta: Meta?, fechar: () -> Unit, excluir: (Meta) -> Unit,
     var alvo by rememberSaveable { mutableLongStateOf(meta?.alvo ?: 0L) }
     var guardado by rememberSaveable { mutableLongStateOf(meta?.guardado ?: 0L) }
     var comPrazo by rememberSaveable { mutableStateOf(meta?.prazo != null) }
-    var prazo by rememberSaveable { mutableStateOf((meta?.prazo ?: LocalDate.now().plusMonths(6)).toString()) }
+    var prazo by rememberSaveable { mutableStateOf((meta?.prazo ?: Relogio.hoje.plusMonths(6)).toString()) }
     var confirmar by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = fechar,

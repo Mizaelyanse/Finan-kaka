@@ -71,8 +71,8 @@ fun TelaLancamentos(repo: Repositorio, mes: YearMonth, mudarMes: (YearMonth) -> 
     val saidas = Calculos.gastos(d, mes)
 
     Column(Modifier.fillMaxSize()) {
-        val atual = YearMonth.now()
-        val saldo = if (mes == atual) Calculos.saldoTotal(d, LocalDate.now()) else Calculos.saldoTotal(d, mes.atEndOfMonth())
+        val atual = YearMonth.from(Relogio.hoje)
+        val saldo = if (mes == atual) Calculos.saldoTotal(d, Relogio.hoje) else Calculos.saldoTotal(d, mes.atEndOfMonth())
         Column(Modifier.fillMaxWidth().background(Cores.Barra).statusBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 "Transações", color = Cores.TextoBarra, fontWeight = FontWeight.Bold, fontSize = 18.sp,
@@ -90,8 +90,9 @@ fun TelaLancamentos(repo: Repositorio, mes: YearMonth, mudarMes: (YearMonth) -> 
                 PainelValor("Balanço mensal", Formato.moeda(entradas - saidas, oculto), if (entradas - saidas < 0) Cores.Despesa else Cores.Receita, Modifier.weight(1f))
             }
             Row(Modifier.fillMaxWidth().background(Cores.Cartao).padding(horizontal = 18.dp).padding(bottom = 12.dp)) {
-                Text("Entradas ${Formato.moeda(entradas, oculto)}", color = Cores.TextoSuave, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                Text("Saídas ${Formato.moeda(saidas, oculto)}", color = Cores.TextoSuave, fontSize = 12.sp)
+                TextoQueCabe("Entradas ${Formato.moeda(entradas, oculto)}", 12.sp, Modifier.weight(1f), Cores.TextoSuave)
+                Spacer(Modifier.width(17.dp))
+                TextoQueCabe("Saídas ${Formato.moeda(saidas, oculto)}", 12.sp, Modifier.weight(1f), Cores.TextoSuave)
             }
         }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 14.dp, end = 14.dp, bottom = 100.dp)) {
@@ -160,7 +161,7 @@ private fun PilulaFiltro(texto: String, escolhida: Boolean, cor: Color? = null, 
 private fun PainelValor(rotulo: String, valor: String, cor: Color, modifier: Modifier) {
     Column(modifier) {
         Text(rotulo, color = Cores.TextoSuave, fontSize = 13.sp)
-        Text(valor, color = cor, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        TextoQueCabe(valor, 20.sp, Modifier.padding(end = 6.dp), cor, FontWeight.Bold)
     }
 }
 
@@ -175,7 +176,7 @@ fun VazioIlustrado(titulo: String, texto: String) {
                 repeat(n) { i ->
                     val y = h * 0.8f - i * h * 0.085f
                     drawOval(Cores.Borda, androidx.compose.ui.geometry.Offset(w * x - w * 0.12f, y - h * 0.05f), androidx.compose.ui.geometry.Size(w * 0.24f, h * 0.1f))
-                    drawOval(Cores.TextoApagado, androidx.compose.ui.geometry.Offset(w * x - w * 0.12f, y - h * 0.08f), androidx.compose.ui.geometry.Size(w * 0.24f, h * 0.1f))
+                    drawOval(Cores.Enfeite, androidx.compose.ui.geometry.Offset(w * x - w * 0.12f, y - h * 0.08f), androidx.compose.ui.geometry.Size(w * 0.24f, h * 0.1f))
                 }
             }
         }
@@ -224,10 +225,10 @@ fun LinhaLancamento(l: Lancamento, d: Dados, oculto: Boolean, compacta: Boolean 
                 fontWeight = FontWeight.Bold,
             )
             if (pendente) {
-                val atrasado = l.data.isBefore(LocalDate.now())
+                val atrasado = l.data.isBefore(Relogio.hoje)
                 Text(
                     if (l.tipo == Tipo.RECEITA) "a receber" else if (atrasado) "atrasada" else "a pagar",
-                    fontSize = 11.sp, color = if (atrasado && l.tipo == Tipo.DESPESA) Cores.Despesa else Cores.Aviso,
+                    fontSize = 11.sp, color = if (atrasado && l.tipo == Tipo.DESPESA) Cores.Despesa else Cores.AvisoTexto,
                 )
             }
         }

@@ -94,7 +94,7 @@ fun TelaGraficos(repo: Repositorio, mes: YearMonth, mudarMes: (YearMonth) -> Uni
 @Composable
 fun TelaCalendario(repo: Repositorio, mes: YearMonth, mudarMes: (YearMonth) -> Unit, oculto: Boolean, voltar: () -> Unit, abrir: (Lancamento) -> Unit) {
     val d = repo.dados
-    val hoje = LocalDate.now()
+    val hoje = Relogio.hoje
     var selecionado by remember(mes) { mutableStateOf(if (YearMonth.from(hoje) == mes) hoje else mes.atDay(1)) }
     val doMes = d.lancamentos.filter { Calculos.doMes(it, mes) }.groupBy { it.data }
 

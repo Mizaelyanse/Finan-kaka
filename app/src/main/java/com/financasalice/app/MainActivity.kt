@@ -2,6 +2,7 @@ package com.financasalice.app
 
 import android.content.Context
 import android.os.Bundle
+import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
@@ -36,14 +37,17 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,11 +58,15 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import java.time.YearMonth
 
 class MainActivity : ComponentActivity() {
+    override fun onStart() { super.onStart(); Relogio.voltou(SystemClock.elapsedRealtime()) }
+    override fun onStop() { Relogio.saiu(SystemClock.elapsedRealtime()); super.onStop() }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
@@ -90,6 +98,25 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+}
+
+/** Avisos sobre os arquivos do app: o que não abriu e o que não coube no celular. */
+@Composable
+private fun AvisosDosDados(repo: Repositorio, abrirBackup: () -> Unit) {
+    if (repo.naoAbriu) AlertDialog(
+        onDismissRequest = {}, containerColor = Cores.CartaoAlto,
+        title = { Text("Não consegui abrir seus dados", fontWeight = FontWeight.Bold) },
+        text = { Text("O arquivo original está guardado e nada foi apagado. Não desinstale o app. Em Backup e planilha você pode tentar abrir de novo, salvar uma cópia do original ou restaurar um backup.") },
+        confirmButton = { TextButton(onClick = { repo.naoAbriu = false; abrirBackup() }) { Text("Ver opções") } },
+        dismissButton = { TextButton(onClick = { repo.naoAbriu = false }) { Text("Depois") } },
+    )
+    if (repo.naoSalvou) AlertDialog(
+        onDismissRequest = {}, containerColor = Cores.CartaoAlto,
+        title = { Text("Não deu para salvar", fontWeight = FontWeight.Bold) },
+        text = { Text("O celular parece estar sem espaço. Sua última mudança ainda não foi guardada: libere espaço sem fechar o app e tente de novo.") },
+        confirmButton = { TextButton(onClick = { repo.gravar() }) { Text("Tentar de novo") } },
+        dismissButton = { TextButton(onClick = { repo.naoSalvou = false }) { Text("Agora não") } },
+    )
 }
 
 enum class Aba(val rotulo: String, val icone: ImageVector) {
@@ -140,11 +167,17 @@ object Sub {
 fun App(tutorial: Boolean = false, fimTutorial: () -> Unit = {}) {
     val ctx = LocalContext.current
     val repo = remember { Repositorio.doApp(ctx) }
-    var aba by rememberSaveable { mutableStateOf(Aba.Principal) }
-    var mesTexto by rememberSaveable { mutableStateOf(YearMonth.now().toString()) }
+    // Abrir um lançamento e voltar devolve a tela como estava (filtro, rolagem)
+    val memoria = rememberSaveableStateHolder()
+    var abaAtual by rememberSaveable { mutableStateOf(Aba.Principal) }
+    val aba = abaAtual
+    val irParaAba: (Aba) -> Unit = { if (it != abaAtual) { memoria.removeState(abaAtual.name); abaAtual = it } }
+    var mesTexto by rememberSaveable { mutableStateOf(YearMonth.from(Relogio.hoje).toString()) }
     val mes = YearMonth.parse(mesTexto)
     var oculto by rememberSaveable { mutableStateOf(Preferencias.oculto(ctx)) }
-    var sub by rememberSaveable { mutableStateOf<String?>(null) }
+    var subAtual by rememberSaveable { mutableStateOf<String?>(null) }
+    val sub = subAtual
+    val abrirSub: (String?) -> Unit = { nova -> subAtual?.let { if (it != nova) memoria.removeState(it) }; subAtual = nova }
     // Formulário: tipo novo ou id do lançamento sendo editado
     var formTipo by rememberSaveable { mutableStateOf<Tipo?>(null) }
     var formId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -156,6 +189,14 @@ fun App(tutorial: Boolean = false, fimTutorial: () -> Unit = {}) {
         val p = ctx.getSharedPreferences("preferencias", Context.MODE_PRIVATE)
         if (!p.getBoolean("avisos_v6", false)) { repo.completarAvisosPadrao(); p.edit().putBoolean("avisos_v6", true).apply() }
     }
+    // Virou o mês com o app aberto: vai para o mês novo e lança as contas fixas dele
+    var mesDeHoje by rememberSaveable { mutableStateOf(YearMonth.from(Relogio.hoje).toString()) }
+    LaunchedEffect(Relogio.hoje) {
+        val agora = YearMonth.from(Relogio.hoje).toString()
+        if (agora != mesDeHoje) { if (mesTexto == mesDeHoje) mesTexto = agora; mesDeHoje = agora }
+    }
+    LaunchedEffect(Relogio.hoje, mesTexto, repo.dados.fixas) { repo.garantirFixas(YearMonth.parse(mesTexto)) }
+    AvisosDosDados(repo) { formTipo = null; formId = null; abrirSub(Sub.BACKUP) }
     // Bronca do gatinho a mostrar: "categoriaId:mês:nível"
     var bronca by rememberSaveable { mutableStateOf<String?>(null) }
     bronca?.let { b ->
@@ -172,9 +213,9 @@ fun App(tutorial: Boolean = false, fimTutorial: () -> Unit = {}) {
 
     // Alice comentando o gasto evitável que acabou de ser salvo
     var alerta by remember { mutableStateOf<Evitavel.Alerta?>(null) }
-    alerta?.let { a -> PopupEvitavel(a, verDetalhes = { alerta = null; sub = Sub.EVITAVEIS }) { alerta = null } }
+    alerta?.let { a -> PopupEvitavel(a, verDetalhes = { alerta = null; abrirSub(Sub.EVITAVEIS) }) { alerta = null } }
 
-    val mudarMes: (YearMonth) -> Unit = { mesTexto = it.toString(); repo.garantirFixas(it) }
+    val mudarMes: (YearMonth) -> Unit = { mesTexto = it.toString() }
     val abrirLancamento: (Lancamento) -> Unit = { formId = it.id; formTipo = it.tipo }
     val novo: (Tipo) -> Unit = { formId = null; formTipo = it; menuAberto = false }
     val trocarOculto = { oculto = !oculto; Preferencias.salvarOculto(ctx, oculto) }
@@ -200,19 +241,19 @@ fun App(tutorial: Boolean = false, fimTutorial: () -> Unit = {}) {
 
     val s = sub
     if (s != null) {
-        BackHandler { sub = null }
-        val voltar = { sub = null }
-        when {
+        BackHandler { abrirSub(null) }
+        val voltar = { abrirSub(null) }
+        memoria.SaveableStateProvider(s) { when {
             s == Sub.CONTAS -> TelaContas(repo, oculto, voltar)
-            s == Sub.CARTOES -> TelaCartoes(repo, mes, oculto, voltar) { c, m -> sub = Sub.fatura(c.id, m) }
+            s == Sub.CARTOES -> TelaCartoes(repo, mes, oculto, voltar) { c, m -> abrirSub(Sub.fatura(c.id, m)) }
             s.startsWith("fatura:") -> {
                 val partes = s.split(":")
                 val cartao = repo.dados.cartao(partes[1].toLong())
-                if (cartao == null) sub = null
-                else TelaFatura(repo, cartao, YearMonth.parse(partes[2]), oculto, { sub = Sub.CARTOES }, abrirLancamento) { m -> sub = Sub.fatura(cartao.id, m) }
+                if (cartao == null) abrirSub(null)
+                else TelaFatura(repo, cartao, YearMonth.parse(partes[2]), oculto, { abrirSub(Sub.CARTOES) }, abrirLancamento) { m -> abrirSub(Sub.fatura(cartao.id, m)) }
             }
             s == Sub.CATEGORIAS -> TelaCategorias(repo, voltar)
-            s == Sub.FIXAS -> TelaFixas(repo, voltar)
+            s == Sub.FIXAS -> TelaFixas(repo, oculto, voltar)
             s == Sub.BACKUP -> TelaBackup(repo, voltar)
             s == Sub.RELATORIO -> TelaRelatorio(repo, mes, oculto, voltar)
             s == Sub.SOBRE -> TelaSobre(voltar)
@@ -221,25 +262,25 @@ fun App(tutorial: Boolean = false, fimTutorial: () -> Unit = {}) {
             s == Sub.GRAFICOS -> TelaGraficos(repo, mes, mudarMes, oculto, voltar)
             s == Sub.EVITAVEIS -> TelaEvitaveis(repo, mes, mudarMes, oculto, voltar, abrirLancamento)
             s == Sub.CALENDARIO -> TelaCalendario(repo, mes, mudarMes, oculto, voltar, abrirLancamento)
-            else -> sub = null
-        }
+            else -> abrirSub(null)
+        } }
         return
     }
 
     if (menuAberto) BackHandler { menuAberto = false }
-    else if (aba != Aba.Principal) BackHandler { aba = Aba.Principal }
+    else if (aba != Aba.Principal) BackHandler { irParaAba(Aba.Principal) }
 
     Box(Modifier.fillMaxSize().background(Cores.Fundo)) {
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f)) {
-                when (aba) {
-                    Aba.Principal -> TelaPrincipal(repo, mes, mudarMes, oculto, trocarOculto, abrirLancamento, { sub = it }, { aba = Aba.Lancamentos }, { novaConta = true }, mostrarAlice = !tutorial)
+                memoria.SaveableStateProvider(aba.name) { when (aba) {
+                    Aba.Principal -> TelaPrincipal(repo, mes, mudarMes, oculto, trocarOculto, abrirLancamento, abrirSub, { irParaAba(Aba.Lancamentos) }, { novaConta = true }, mostrarAlice = !tutorial)
                     Aba.Lancamentos -> TelaLancamentos(repo, mes, mudarMes, oculto, abrirLancamento)
-                    Aba.Planejamento -> TelaPlanejamento(repo, mes, mudarMes, oculto) { sub = it }
-                    Aba.Mais -> TelaMais(grupoMais, { grupoMais = it }, { Cores.escuro = it; Preferencias.salvarEscuro(ctx, it) }) { sub = it }
-                }
+                    Aba.Planejamento -> TelaPlanejamento(repo, mes, mudarMes, oculto, abrirSub)
+                    Aba.Mais -> TelaMais(grupoMais, { grupoMais = it }, { Cores.escuro = it; Preferencias.salvarEscuro(ctx, it) }, abrirSub)
+                } }
             }
-            BarraAbas(aba) { aba = it; menuAberto = false }
+            BarraAbas(aba) { irParaAba(it); menuAberto = false }
         }
         MenuMais(menuAberto, { menuAberto = it }, novo)
         // Primeira vez: a Alice ensina em 3 passos (a notificação dela só vem depois)
@@ -263,7 +304,7 @@ private fun BarraAbas(aba: Aba, escolher: (Aba) -> Unit) {
                     verticalArrangement = Arrangement.Center,
                 ) {
                     Icon(a.icone, contentDescription = null, tint = if (sel) Cores.Destaque else Cores.TextoBarraSuave, modifier = Modifier.size(22.dp))
-                    Text(a.rotulo, fontSize = 11.sp, color = if (sel) Cores.Destaque else Cores.TextoBarraSuave, fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
+                    TextoQueCabe(a.rotulo, 11.sp, Modifier.padding(horizontal = 2.dp), if (sel) Cores.Destaque else Cores.TextoBarraSuave, if (sel) FontWeight.Bold else FontWeight.Normal, entrelinha = 1.35.em)
                 }
             }
         }
@@ -310,6 +351,6 @@ private fun ItemLeque(texto: String, tipo: Tipo, modifier: Modifier, tocar: () -
             contentAlignment = Alignment.Center,
         ) { IconeTipo(tipo, 46.dp) }
         Spacer(Modifier.height(6.dp))
-        Text(texto, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        TextoQueCabe(texto, 13.sp, cor = Color.White, peso = FontWeight.SemiBold)
     }
 }

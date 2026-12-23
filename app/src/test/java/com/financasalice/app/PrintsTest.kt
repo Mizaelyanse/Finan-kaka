@@ -256,6 +256,47 @@ class PrintsTest {
         tela.onAllNodesWithText("Gasto evitável")[0].performScrollTo().assertIsDisplayed()
     }
 
+    /** Fatura atrasada em "Contas a pagar" e os textos de aviso. */
+    @Test @Config(sdk = [35], qualifiers = "w411dp-h1500dp-xxhdpi")
+    fun contasAPagar() {
+        Alice.jaFalou = true
+        val r = Repositorio.doApp(tela.activity)
+        r.adicionar(Lancamento(0, Tipo.DESPESA_CARTAO, 45_000, "Tênis", LocalDate.now().minusMonths(1).withDayOfMonth(1), cartaoId = r.dados.cartoes[0].id))
+        abrir()
+        print("30_contas_a_pagar")
+    }
+
+    @Test @Config(sdk = [35], qualifiers = "w411dp-h1100dp-xxhdpi")
+    fun desfazerRestauracao() {
+        Repositorio.doApp(tela.activity).let { it.importar(it.exportar()) }
+        abrir()
+        clica("Mais"); clica("Backup e restaurar")
+        print("31_backup")
+    }
+
+    @Test @Config(sdk = [35], qualifiers = "w360dp-h720dp-xhdpi")
+    fun celularEstreitoELetraGrande() {
+        Alice.jaFalou = true
+        org.robolectric.RuntimeEnvironment.setFontScale(1.5f)
+        try {
+            abrir()
+            print("32_letra_grande_principal")
+            clicaDescricao("Novo lançamento")
+            print("33_letra_grande_leque")
+            clica("Despesa")
+            print("34_letra_grande_form")
+        } finally { org.robolectric.RuntimeEnvironment.setFontScale(1f) }
+    }
+
+    @Test @Config(sdk = [35], qualifiers = "w360dp-h720dp-xhdpi")
+    fun celularEstreito() {
+        Alice.jaFalou = true
+        abrir()
+        print("35_estreito_principal")
+        clica("Transações")
+        print("36_estreito_transacoes")
+    }
+
     @Test fun gatinhoMoto() {
         tela.mainClock.autoAdvance = false
         tela.setContent { TemaAlice { PopupGatinho(Categoria(4, "Transporte", true, 0xFF6C8EBF), 46_000, 30_000, 2) {} } }

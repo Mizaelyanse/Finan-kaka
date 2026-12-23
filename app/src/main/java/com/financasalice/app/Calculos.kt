@@ -15,11 +15,14 @@ object Calculos {
         return if (cartao.diaVencimento > cartao.diaFechamento) fechamento else fechamento.plusMonths(1)
     }
 
+    /** Fatura de uma compra: a que foi gravada nela (mudar os dias do cartão não mexe no que já passou). */
+    fun faturaDe(cartao: Cartao, l: Lancamento): YearMonth = l.faturaRef ?: mesFatura(cartao, l.data)
+
     fun dataVencimento(cartao: Cartao, mes: YearMonth): LocalDate =
         mes.atDay(cartao.diaVencimento.coerceAtMost(mes.lengthOfMonth()))
 
     fun comprasDaFatura(d: Dados, cartao: Cartao, mes: YearMonth): List<Lancamento> =
-        d.lancamentos.filter { it.tipo == Tipo.DESPESA_CARTAO && it.cartaoId == cartao.id && mesFatura(cartao, it.data) == mes }
+        d.lancamentos.filter { it.tipo == Tipo.DESPESA_CARTAO && it.cartaoId == cartao.id && faturaDe(cartao, it) == mes }
 
     fun totalFatura(d: Dados, cartao: Cartao, mes: YearMonth): Centavos = comprasDaFatura(d, cartao, mes).sumOf { it.valor }
 
@@ -30,13 +33,67 @@ object Calculos {
         (totalFatura(d, cartao, mes) - pagoFatura(d, cartao, mes)).coerceAtLeast(0)
 
     /** Quanto do limite está tomado: tudo que foi comprado e ainda não foi pago. */
-    fun limiteUsado(d: Dados, cartao: Cartao): Centavos {
-        val meses = d.lancamentos.filter { it.tipo == Tipo.DESPESA_CARTAO && it.cartaoId == cartao.id }
-            .map { mesFatura(cartao, it.data) }.toSet()
-        return meses.sumOf { faltaPagarFatura(d, cartao, it) }
-    }
+    fun limiteUsado(d: Dados, cartao: Cartao): Centavos = faturasAbertas(d, cartao).sumOf { it.falta }
 
     fun limiteDisponivel(d: Dados, cartao: Cartao): Centavos = cartao.limite - limiteUsado(d, cartao)
+
+    data class FaturaAberta(val cartao: Cartao, val mes: YearMonth, val falta: Centavos) {
+        val vencimento: LocalDate get() = dataVencimento(cartao, mes)
+    }
+
+    /** Faturas do cartão que ainda têm algo a pagar. */
+    private fun faturasAbertas(d: Dados, cartao: Cartao): List<FaturaAberta> =
+        d.lancamentos.filter { it.tipo == Tipo.DESPESA_CARTAO && it.cartaoId == cartao.id }
+            .map { faturaDe(cartao, it) }.distinct()
+            .map { FaturaAberta(cartao, it, faltaPagarFatura(d, cartao, it)) }.filter { it.falta > 0 }
+
+    /** Faturas de todos os cartões não pagas até [mes], a mais antiga primeiro. */
+    fun faturasAbertas(d: Dados, mes: YearMonth): List<FaturaAberta> =
+        d.cartoes.flatMap { faturasAbertas(d, it) }.filter { !it.mes.isAfter(mes) }.sortedBy { it.vencimento }
+
+    /**
+     * Faturas para "Contas a pagar": as atrasadas e as de meses anteriores ao que está na tela. A deste
+     * mês ainda no prazo já aparece no quadro dos cartões (menos a de cartão arquivado, que não tem quadro).
+     */
+    fun faturasAPagar(d: Dados, mes: YearMonth, hoje: LocalDate): List<FaturaAberta> =
+        faturasAbertas(d, mes).filter { it.mes.isBefore(mes) || it.vencimento.isBefore(hoje) || it.cartao.arquivado }
+
+    /**
+     * Grava em cada compra do cartão a fatura dela, pelos dias de [cartao]. [antes]: como o cartão era.
+     * Fatura que já tem pagamento fica como está, e as parcelas de uma compra caem sempre uma em cada fatura.
+     */
+    fun organizarFaturas(d: Dados, cartao: Cartao, antes: Cartao = cartao): Dados {
+        val compras = d.lancamentos.filter { it.tipo == Tipo.DESPESA_CARTAO && it.cartaoId == cartao.id }
+        if (compras.isEmpty()) return d
+        val pagas = d.lancamentos.filter { it.tipo == Tipo.PAGAMENTO_FATURA && it.cartaoId == cartao.id }.mapNotNull { it.faturaRef }.toSet()
+        val faturas = HashMap<Long, YearMonth>()
+        compras.groupBy { it.grupo ?: -it.id }.values.forEach { grupo ->
+            val primeira = dataDaCompra(grupo)
+            var ultima: YearMonth? = null
+            grupo.sortedBy { it.parcela }.forEach { l ->
+                val atual = faturaDe(antes, l)
+                val certa = if (primeira == null) mesFatura(cartao, l.data) else mesFatura(cartao, primeira).plusMonths(l.parcela - 1L)
+                var m = if (atual in pagas || certa in pagas) atual else certa
+                if (primeira != null && atual !in pagas) {
+                    ultima?.let { u -> if (!m.isAfter(u)) m = u.plusMonths(1) }
+                    while (m != atual && m in pagas) m = m.plusMonths(1)
+                }
+                ultima = m
+                faturas[l.id] = m
+            }
+        }
+        return d.copy(lancamentos = d.lancamentos.map { l -> faturas[l.id]?.let { if (it == l.faturaRef) l else l.copy(faturaRef = it) } ?: l })
+    }
+
+    /** Dia em que a compra parcelada foi feita, pelas parcelas dela. Nulo: alguma teve a data mudada à mão. */
+    private fun dataDaCompra(grupo: List<Lancamento>): LocalDate? {
+        val dia = grupo.maxOf { it.data.dayOfMonth } // compra no dia 31 vira 28 em fevereiro
+        val mes = YearMonth.from(grupo.first().data).minusMonths(grupo.first().parcela - 1L)
+        val noRitmo = grupo.all { l -> l.data == noDia(mes.plusMonths(l.parcela - 1L), dia) }
+        return if (noRitmo) noDia(mes, dia) else null
+    }
+
+    private fun noDia(mes: YearMonth, dia: Int): LocalDate = mes.atDay(dia.coerceIn(1, mes.lengthOfMonth()))
 
     // ---------------- Contas ----------------
 
@@ -53,9 +110,27 @@ object Calculos {
 
     /** Saldo da conta considerando o que foi pago até [ate] (inclusive). Sem data: tudo. */
     fun saldoConta(d: Dados, conta: Conta, ate: LocalDate? = null): Centavos =
-        conta.saldoInicial + d.lancamentos.filter { ate == null || !it.data.isAfter(ate) }.sumOf { efeito(it, conta.id) }
+        conta.saldoInicial + d.lancamentos.filter { ate == null || !(it.pagoEm ?: it.data).isAfter(ate) }.sumOf { efeito(it, conta.id) }
 
-    fun saldoTotal(d: Dados, ate: LocalDate? = null): Centavos = d.contas.sumOf { saldoConta(d, it, ate) }
+    /** Soma das contas em uso. Conta arquivada fica fora, como nas listas. */
+    fun saldoTotal(d: Dados, ate: LocalDate? = null): Centavos = d.contas.filter { !it.arquivada }.sumOf { saldoConta(d, it, ate) }
+
+    /** Receita ou despesa marcada como paga antes do vencimento mexe no saldo no dia em que foi marcada. */
+    fun acertarPagamentos(d: Dados, hoje: LocalDate): Dados {
+        fun certo(l: Lancamento): LocalDate? = when {
+            l.tipo != Tipo.RECEITA && l.tipo != Tipo.DESPESA || !l.pago -> null
+            else -> l.pagoEm ?: hoje.takeIf { l.data.isAfter(it) }
+        }
+        if (d.lancamentos.all { it.pagoEm == certo(it) }) return d
+        return d.copy(lancamentos = d.lancamentos.map { l -> certo(l).let { if (it == l.pagoEm) l else l.copy(pagoEm = it) } })
+    }
+
+    /** Quem recebe as contas fixas e as contas a pagar de uma conta que vai ser excluída ou arquivada. */
+    fun contaSubstituta(d: Dados, c: Conta): Conta? = d.contas.firstOrNull { !it.arquivada && it.id != c.id }
+
+    /** A conta tem dinheiro que já entrou ou saiu? Então ela é arquivada, não apagada. */
+    fun temHistorico(d: Dados, c: Conta): Boolean =
+        d.lancamentos.any { it.contaDestinoId == c.id || (it.contaId == c.id && (it.pago || contaSubstituta(d, c) == null)) }
 
     // ---------------- Mês ----------------
 
@@ -65,7 +140,7 @@ object Calculos {
         val cartao: Centavos, // faturas que vencem no mês
         val receitasPendentes: Centavos, // a receber até o fim do mês (inclui atrasadas)
         val despesasPendentes: Centavos, // a pagar até o fim do mês (inclui atrasadas)
-        val faturasAbertas: Centavos,
+        val faturasAbertas: Centavos, // faturas não pagas até o fim do mês (inclui atrasadas)
         val saldoFimDoMes: Centavos, // saldo nas contas no último dia do mês (só o que foi pago)
     ) {
         /** Quanto vai sobrar se tudo que falta entrar e sair acontecer. */
@@ -80,14 +155,13 @@ object Calculos {
         val rec = doMes.filter { it.tipo == Tipo.RECEITA }
         val desp = doMes.filter { it.tipo == Tipo.DESPESA }
         val cartao = d.cartoes.sumOf { totalFatura(d, it, mes) }
-        val abertas = d.cartoes.sumOf { faltaPagarFatura(d, it, mes) }
         return Resumo(
             receitas = rec.sumOf { it.valor },
             despesas = desp.sumOf { it.valor },
             cartao = cartao,
             receitasPendentes = pendentesAte(d, Tipo.RECEITA, mes),
             despesasPendentes = pendentesAte(d, Tipo.DESPESA, mes),
-            faturasAbertas = abertas,
+            faturasAbertas = faturasAbertas(d, mes).sumOf { it.falta },
             saldoFimDoMes = saldoTotal(d, mes.atEndOfMonth()),
         )
     }
@@ -144,7 +218,7 @@ object Calculos {
                     tipo = if (f.despesa) Tipo.DESPESA else Tipo.RECEITA,
                     valor = f.valor,
                     descricao = f.descricao,
-                    data = m.atDay(f.dia.coerceIn(1, m.lengthOfMonth())),
+                    data = noDia(m, f.dia),
                     categoriaId = f.categoriaId,
                     contaId = f.contaId,
                     pago = false,
@@ -158,9 +232,47 @@ object Calculos {
         return d.copy(fixas = fixas, lancamentos = d.lancamentos + novos, proximoId = id)
     }
 
-    /** Compra parcelada: uma parcela por mês, a partir da data da compra. O resto dos centavos vai na 1ª. */
-    fun parcelar(base: Lancamento, parcelas: Int, primeiroId: Long): List<Lancamento> {
-        if (parcelas <= 1) return listOf(base.copy(id = primeiroId))
+    /**
+     * Muda uma conta fixa e o que ela já tinha lançado nos próximos meses (o que já foi pago fica).
+     * O mês que a pessoa acertou à mão (a luz que veio mais cara) mantém o que ela digitou.
+     */
+    fun mudarFixa(d: Dados, f: ContaFixa, hoje: LocalDate): Dados {
+        val antes = d.fixas.firstOrNull { it.id == f.id } ?: return d
+        val mes = YearMonth.from(hoje)
+        val adiante = d.lancamentos.filter { it.fixaId == f.id && YearMonth.from(it.data).isAfter(mes) }
+        val (pagos, abertos) = adiante.partition { it.pago }
+        val ids = abertos.map { it.id }.toSet()
+        var ate = antes.geradoAte
+        if (!f.ativa && ate != null) {
+            // Pausada: some dos próximos meses e, ao voltar, eles podem ser lançados de novo
+            ate = minOf(ate, pagos.maxOfOrNull { YearMonth.from(it.data) } ?: mes)
+        } else if (f.ativa && !antes.ativa) {
+            // Voltou: os meses parados não viram dívida. Recomeça neste mês, ou no próximo se o dia já passou
+            val ultimo = if (noDia(mes, f.dia).isBefore(hoje)) mes else mes.minusMonths(1)
+            ate = maxOf(ate ?: ultimo, ultimo)
+        }
+        return d.copy(
+            fixas = d.fixas.map { if (it.id == f.id) f.copy(geradoAte = ate) else it },
+            lancamentos = if (!f.ativa) d.lancamentos.filterNot { it.id in ids } else d.lancamentos.map { l ->
+                if (l.id !in ids) return@map l
+                val m = YearMonth.from(l.data)
+                l.copy(
+                    descricao = if (l.descricao == antes.descricao) f.descricao else l.descricao,
+                    valor = if (l.valor == antes.valor) f.valor else l.valor,
+                    categoriaId = if (l.categoriaId == antes.categoriaId) f.categoriaId else l.categoriaId,
+                    contaId = if (l.contaId == antes.contaId) f.contaId else l.contaId,
+                    data = if (l.data == noDia(m, antes.dia)) noDia(m, f.dia) else l.data,
+                )
+            },
+        )
+    }
+
+    /**
+     * Compra parcelada: uma parcela por mês, a partir da data da compra. O resto dos centavos vai na 1ª.
+     * [fatura]: a da 1ª parcela (compra no cartão); as outras vão nas seguintes, uma em cada.
+     */
+    fun parcelar(base: Lancamento, parcelas: Int, primeiroId: Long, fatura: YearMonth? = null): List<Lancamento> {
+        if (parcelas <= 1) return listOf(base.copy(id = primeiroId, faturaRef = fatura))
         val cada = base.valor / parcelas
         val resto = base.valor - cada * parcelas
         return (1..parcelas).map { i ->
@@ -171,6 +283,7 @@ object Calculos {
                 parcela = i,
                 parcelas = parcelas,
                 grupo = primeiroId,
+                faturaRef = fatura?.plusMonths(i - 1L),
             )
         }
     }

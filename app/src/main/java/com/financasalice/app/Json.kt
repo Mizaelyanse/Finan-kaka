@@ -29,6 +29,7 @@ object Json {
                 .talvez("contaDestinoId", l.contaDestinoId).talvez("cartaoId", l.cartaoId).put("pago", l.pago)
                 .put("parcela", l.parcela).put("parcelas", l.parcelas).talvez("grupo", l.grupo).talvez("fixaId", l.fixaId)
                 .talvez("faturaRef", l.faturaRef?.toString()).put("observacao", l.observacao).put("evitavel", l.evitavel)
+                .talvez("pagoEm", l.pagoEm?.toString())
         })
         put("fixas", arr(d.fixas) { f ->
             JSONObject().put("id", f.id).put("descricao", f.descricao).put("valor", f.valor).put("dia", f.dia)
@@ -78,6 +79,7 @@ object Json {
                     // Lançamento de antes dessa função existir: reconhece pela descrição
                     evitavel = if (it.has("evitavel")) it.getBoolean("evitavel")
                     else Evitavel.podeSer(Tipo.valueOf(it.getString("tipo"))) && it.longOuNulo("fixaId") == null && Evitavel.grupo(it.optString("descricao")) != null,
+                    pagoEm = it.textoOuNulo("pagoEm")?.let(LocalDate::parse),
                 )
             },
             fixas = lista(o, "fixas") {

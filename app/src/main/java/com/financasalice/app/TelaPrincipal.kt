@@ -52,7 +52,7 @@ fun SeletorMes(mes: YearMonth, mudar: (YearMonth) -> Unit, modifier: Modifier = 
         }
         Text(
             Formato.mes(mes), color = if (escuro) Cores.TextoBarra else Cores.Texto, fontSize = 19.sp, fontWeight = FontWeight.Bold,
-            modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { mudar(YearMonth.now()) }.padding(horizontal = 6.dp, vertical = 4.dp),
+            modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { mudar(YearMonth.from(Relogio.hoje)) }.padding(horizontal = 6.dp, vertical = 4.dp),
         )
         IconButton(onClick = { mudar(mes.plusMonths(1)) }) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Próximo mês", tint = corSeta)
@@ -74,7 +74,7 @@ fun TelaPrincipal(
     mostrarAlice: Boolean = true,
 ) {
     val d = repo.dados
-    val hoje = LocalDate.now()
+    val hoje = Relogio.hoje
     val atual = YearMonth.from(hoje)
     val r = Calculos.resumo(d, mes)
     // Mês atual: saldo de hoje. Outro mês: saldo no fim dele.
@@ -101,13 +101,13 @@ fun TelaPrincipal(
             }
             Spacer(Modifier.height(10.dp))
             Text(if (mes == atual) "Saldo atual em contas" else "Saldo em contas no fim do mês", color = Cores.TextoBarraSuave, fontSize = 14.sp)
-            Text(Formato.moeda(saldo, oculto), color = Cores.TextoBarra, fontSize = 36.sp, fontWeight = FontWeight.Bold)
+            TextoQueCabe(Formato.moeda(saldo, oculto), 36.sp, Modifier.padding(horizontal = 16.dp), Cores.TextoBarra, FontWeight.Bold)
             BotaoOlho(oculto, trocarOculto)
             if (!mes.isBefore(atual) && r.previsto != saldo) {
-                Text(
-                    "Previsto no fim do mês: " + Formato.moeda(r.previsto, oculto),
-                    color = if (r.previsto < 0) Cores.Despesa else Cores.TextoBarra, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.clip(RoundedCornerShape(50)).background(Cores.Fundo).padding(horizontal = 14.dp, vertical = 6.dp),
+                TextoQueCabe(
+                    "Previsto no fim do mês: " + Formato.moeda(r.previsto, oculto), 13.sp,
+                    cor = if (r.previsto < 0) Cores.Despesa else Cores.TextoBarra, peso = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(50)).background(Cores.Fundo).padding(horizontal = 14.dp, vertical = 6.dp),
                 )
             }
             Spacer(Modifier.height(14.dp))
@@ -165,11 +165,16 @@ fun TelaPrincipal(
 
             // ---------- A pagar ----------
             val aPagar = Calculos.aPagar(d, mes)
-            if (aPagar.isNotEmpty()) {
+            val faturas = Calculos.faturasAPagar(d, mes, hoje)
+            if (aPagar.isNotEmpty() || faturas.isNotEmpty()) {
                 TituloGrupo("Contas a pagar")
-                Bloco(titulo = "Pendentes", acao = { Text(Formato.moeda(aPagar.sumOf { it.valor }, oculto), color = Cores.Despesa, fontWeight = FontWeight.Bold) }) {
+                Bloco(titulo = "Pendentes", acao = { Text(Formato.moeda(aPagar.sumOf { it.valor } + faturas.sumOf { it.falta }, oculto), color = Cores.Despesa, fontWeight = FontWeight.Bold) }) {
+                    faturas.forEach { f ->
+                        val ver = { abrirSub(Sub.fatura(f.cartao.id, f.mes)) }
+                        LinhaPendente("Fatura ${Formato.mesCurto(f.mes)} · ${f.cartao.nome}", f.vencimento, f.falta, hoje, oculto, ver, ver)
+                    }
                     aPagar.take(6).forEach { l ->
-                        LinhaAPagar(l, d, hoje, oculto, { abrir(l) }) { repo.marcarPago(l, true) }
+                        LinhaPendente(l.descricao.ifBlank { d.categoria(l.categoriaId)?.nome ?: "Despesa" }, l.data, l.valor, hoje, oculto, { abrir(l) }) { repo.marcarPago(l, true) }
                     }
                     if (aPagar.size > 6) TextButton(onClick = verTodos) { Text("Ver todas (${aPagar.size})", color = Cores.TextoSuave) }
                 }
@@ -239,7 +244,7 @@ private fun ResumoSeta(rotulo: String, valor: Centavos, entrada: Boolean, oculto
         Spacer(Modifier.width(10.dp))
         Column {
             Text(rotulo, color = Cores.TextoSuave, fontSize = 12.sp)
-            Text(Formato.moeda(valor, oculto), color = cor, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            TextoQueCabe(Formato.moeda(valor, oculto), 16.sp, cor = cor, peso = FontWeight.Bold)
         }
     }
 }
@@ -255,21 +260,21 @@ fun Divisor() {
 }
 
 @Composable
-private fun LinhaAPagar(l: Lancamento, d: Dados, hoje: LocalDate, oculto: Boolean, abrir: () -> Unit, pagar: () -> Unit) {
-    val atrasada = l.data.isBefore(hoje)
+private fun LinhaPendente(titulo: String, vence: LocalDate, valor: Centavos, hoje: LocalDate, oculto: Boolean, abrir: () -> Unit, pagar: () -> Unit) {
+    val atrasada = vence.isBefore(hoje)
     Row(Modifier.fillMaxWidth().clickable(onClick = abrir).padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(l.descricao.ifBlank { d.categoria(l.categoriaId)?.nome ?: "Despesa" }, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(titulo, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 when {
-                    atrasada -> "Atrasada · venceu ${Formato.diaMes(l.data)}"
-                    l.data == hoje -> "Vence hoje"
-                    else -> "Vence ${Formato.diaMes(l.data)}"
+                    atrasada -> "Atrasada · venceu ${Formato.diaMes(vence)}"
+                    vence == hoje -> "Vence hoje"
+                    else -> "Vence ${Formato.diaMes(vence)}"
                 },
-                fontSize = 12.sp, color = if (atrasada) Cores.Despesa else if (l.data == hoje) Cores.Aviso else Cores.TextoSuave,
+                fontSize = 12.sp, color = if (atrasada) Cores.Despesa else if (vence == hoje) Cores.AvisoTexto else Cores.TextoSuave,
             )
         }
-        Text(Formato.moeda(l.valor, oculto), fontWeight = FontWeight.SemiBold)
+        Text(Formato.moeda(valor, oculto), fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.width(10.dp))
         Text(
             "Pagar", color = Cores.SobreDestaque, fontWeight = FontWeight.Bold, fontSize = 13.sp,
@@ -293,10 +298,10 @@ fun ResumoCartao(d: Dados, c: Cartao, mes: YearMonth, oculto: Boolean, tocar: ()
                 val st = when {
                     total == 0L -> "Sem compras nesta fatura"
                     falta == 0L -> "Fatura paga"
-                    Calculos.dataVencimento(c, mes).isBefore(LocalDate.now()) -> "Venceu ${Formato.diaMes(Calculos.dataVencimento(c, mes))}: não paga"
+                    Calculos.dataVencimento(c, mes).isBefore(Relogio.hoje) -> "Venceu ${Formato.diaMes(Calculos.dataVencimento(c, mes))}: não paga"
                     else -> "Vence ${Formato.diaMes(Calculos.dataVencimento(c, mes))}"
                 }
-                val vencida = falta > 0 && Calculos.dataVencimento(c, mes).isBefore(LocalDate.now())
+                val vencida = falta > 0 && Calculos.dataVencimento(c, mes).isBefore(Relogio.hoje)
                 Text(st, fontSize = 12.sp, color = if (total > 0 && falta == 0L) Cores.Receita else if (vencida) Cores.Despesa else Cores.TextoSuave)
             }
             Column(horizontalAlignment = Alignment.End) {
@@ -311,7 +316,7 @@ fun ResumoCartao(d: Dados, c: Cartao, mes: YearMonth, oculto: Boolean, tocar: ()
     }
 }
 
-fun corCategoria(c: Categoria?): Color = if (c == null) Cores.TextoApagado else Color(c.cor.toInt())
+fun corCategoria(c: Categoria?): Color = if (c == null) Cores.Enfeite else Color(c.cor.toInt())
 
 @Composable
 fun TituloSecao(texto: String) {

@@ -20,6 +20,17 @@ Faltam (mandar a imagem e dizer qual é qual):
 - [ ] Plataforma de suporte (com Supabase): nós controlamos as falas da Alice, as figurinhas
       dos gatinhos e as brincadeiras, sem precisar publicar versão nova. O usuário não escolhe as frases.
 
+## Melhorias da auditoria (versão 22)
+Os erros foram corrigidos na versão seguinte. Ficaram para depois, na ordem que for escolhida:
+- [ ] Conta fixa no cartão de crédito (streaming, academia): hoje só dá em conta.
+- [ ] Notificação de vencimento, mesmo com o app fechado.
+- [ ] Botão "Receber" para receitas pendentes e "Desfazer" depois de tocar em Pagar.
+- [ ] Metas: guardar dinheiro tirar do saldo disponível.
+- [ ] Juntar os dois limites (o do Planejamento e o do gatinho).
+- [ ] Bloqueio por digital ou senha.
+- [ ] "Ver todas" das contas a pagar mostrar também as atrasadas de outros meses.
+- [ ] Seta de voltar da fatura e botão voltar do celular levarem ao mesmo lugar.
+
 ## Play Store (app pago) e login
 - [ ] Decidir: login obrigatório (Google / e-mail e senha) com sincronização pelo Supabase, ou só backup.
 - [ ] Antes de publicar: chave de assinatura nova e secreta, repositório privado, tirar o atualizador próprio,

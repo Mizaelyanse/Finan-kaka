@@ -128,7 +128,7 @@ private fun ItemMenuMais(icone: String, titulo: String, sub: String, ultimo: Boo
             Text(titulo, fontSize = 17.sp)
             Text(sub, fontSize = 12.sp, color = Cores.TextoSuave)
         }
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Cores.TextoApagado)
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Cores.Enfeite)
     }
     if (!ultimo) Divisor()
 }
@@ -142,7 +142,7 @@ fun ItemLista(titulo: String, sub: String? = null, direita: String? = null, corD
             if (sub != null) Text(sub, color = Cores.TextoSuave, fontSize = 12.sp)
         }
         if (direita != null) Text(direita, color = corDireita, fontWeight = FontWeight.SemiBold)
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Cores.TextoApagado)
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Cores.Enfeite)
     }
 }
 
@@ -168,7 +168,7 @@ fun TelaContas(repo: Repositorio, oculto: Boolean, voltar: () -> Unit) {
     var editando by remember { mutableStateOf<Conta?>(null) }
     var nova by rememberSaveable { mutableStateOf(false) }
     var excluir by remember { mutableStateOf<Conta?>(null) }
-    val hoje = LocalDate.now()
+    val hoje = Relogio.hoje
     TelaLista("Contas", voltar) {
         Bloco {
             Text("Total em contas", color = Cores.TextoSuave, fontSize = 13.sp)
@@ -184,7 +184,7 @@ fun TelaContas(repo: Repositorio, oculto: Boolean, voltar: () -> Unit) {
         }
         val arquivadas = d.contas.filter { it.arquivada }
         if (arquivadas.isNotEmpty()) Bloco(titulo = "Arquivadas") {
-            arquivadas.forEach { c -> ItemLista(c.nome, "Arquivada · toque para reativar", icone = { IconeBanco(c.banco) }) { repo.salvarConta(c.copy(arquivada = false)) } }
+            arquivadas.forEach { c -> ItemLista(c.nome, "Fora do total · toque para reativar", Formato.moeda(Calculos.saldoConta(d, c, hoje), oculto), Cores.TextoApagado, icone = { IconeBanco(c.banco) }) { repo.salvarConta(c.copy(arquivada = false)) } }
         }
         BotaoSecundario("+ Nova conta") { nova = true }
     }
@@ -192,10 +192,16 @@ fun TelaContas(repo: Repositorio, oculto: Boolean, voltar: () -> Unit) {
         EditarConta(editando, { nova = false; editando = null }, excluir = { excluir = it; editando = null }) { repo.salvarConta(it); nova = false; editando = null }
     }
     excluir?.let { c ->
-        val usada = d.lancamentos.any { it.contaId == c.id || it.contaDestinoId == c.id }
+        val usada = Calculos.temHistorico(d, c)
+        val saldo = Calculos.saldoConta(d, c, hoje)
+        val passa = d.fixas.any { it.contaId == c.id } || d.lancamentos.any { it.contaId == c.id && !it.pago }
         Confirmar(
             "Excluir conta",
-            if (usada) "\"${c.nome}\" tem lançamentos, então será arquivada (some das listas, mas o histórico fica)." else "Excluir a conta \"${c.nome}\"?",
+            listOfNotNull(
+                if (usada) "\"${c.nome}\" tem lançamentos, então será arquivada (some das listas, mas o histórico fica)." else "Excluir a conta \"${c.nome}\"?",
+                if (saldo != 0L) "O saldo dela (${Formato.moeda(saldo, oculto)}) sai do total." else null,
+                Calculos.contaSubstituta(d, c)?.takeIf { passa }?.let { "As contas fixas e as contas a pagar dela passam para \"${it.nome}\"." },
+            ).joinToString("\n\n"),
             if (usada) "Arquivar" else "Excluir",
             confirmar = { repo.excluirConta(c); excluir = null }, cancelar = { excluir = null },
         )
@@ -285,9 +291,10 @@ fun TelaCartoes(repo: Repositorio, mes: YearMonth, oculto: Boolean, voltar: () -
     }
     excluir?.let { c ->
         val usado = d.lancamentos.any { it.cartaoId == c.id }
+        val deve = Calculos.limiteUsado(d, c)
         Confirmar(
             "Excluir cartão",
-            if (usado) "\"${c.nome}\" tem compras lançadas, então será arquivado (o histórico fica)." else "Excluir o cartão \"${c.nome}\"?",
+            if (usado) "\"${c.nome}\" tem compras lançadas, então será arquivado (o histórico fica)." + (if (deve > 0) "\n\nAinda faltam ${Formato.moeda(deve, oculto)} em faturas: elas aparecem em Contas a pagar até você pagar." else "") else "Excluir o cartão \"${c.nome}\"?",
             if (usado) "Arquivar" else "Excluir",
             confirmar = { repo.excluirCartao(c); excluir = null }, cancelar = { excluir = null },
         )
@@ -310,7 +317,7 @@ private fun EditarCartao(cartao: Cartao?, fechar: () -> Unit, excluir: (Cartao) 
                 CampoValor("Limite", limite, { limite = it })
                 Seletor("Dia do fechamento", (1..31).toList(), fecha, { "Dia $it" }, { fecha = it })
                 Seletor("Dia do vencimento", (1..31).toList(), vence, { "Dia $it" }, { vence = it })
-                Text("Compras feitas a partir do dia do fechamento entram na fatura do mês seguinte.", color = Cores.TextoSuave, fontSize = 12.sp)
+                Text("Compras feitas a partir do dia do fechamento entram na fatura do mês seguinte." + if (cartao != null) " Faturas que já têm pagamento não mudam." else "", color = Cores.TextoSuave, fontSize = 12.sp)
                 if (cartao != null) TextButton(onClick = { excluir(cartao) }) { Text("Excluir cartão", color = Cores.Despesa) }
             }
         },
@@ -343,7 +350,7 @@ fun TelaFatura(repo: Repositorio, cartao: Cartao, mes: YearMonth, oculto: Boolea
             Text("Total da fatura", color = Cores.TextoSuave, fontSize = 13.sp)
             Text(Formato.moeda(total, oculto), fontSize = 30.sp, fontWeight = FontWeight.Bold)
             val venc = Calculos.dataVencimento(cartao, mes)
-            val vencida = falta > 0 && venc.isBefore(LocalDate.now())
+            val vencida = falta > 0 && venc.isBefore(Relogio.hoje)
             Text((if (vencida) "Venceu " else "Vence ") + Formato.data(venc), color = if (vencida) Cores.Despesa else Cores.TextoSuave, fontWeight = if (vencida) FontWeight.Bold else FontWeight.Normal)
             if (pago > 0) Text("Pago: ${Formato.moeda(pago, oculto)}", color = Cores.Receita)
             Spacer(Modifier.height(12.dp))
@@ -365,7 +372,7 @@ fun TelaFatura(repo: Repositorio, cartao: Cartao, mes: YearMonth, oculto: Boolea
         val contas = d.contas.filter { !it.arquivada }
         var valor by remember { mutableLongStateOf(falta) }
         var contaId by remember { mutableStateOf(contas.firstOrNull()?.id) }
-        var data by remember { mutableStateOf(LocalDate.now()) }
+        var data by remember { mutableStateOf(Relogio.hoje) }
         AlertDialog(
             onDismissRequest = { pagar = false },
             containerColor = Cores.CartaoAlto,
@@ -406,7 +413,7 @@ fun TelaCategorias(repo: Repositorio, voltar: () -> Unit) {
                         Bolinha(corCategoria(c), 14.dp)
                         Spacer(Modifier.width(12.dp))
                         Text(c.nome, modifier = Modifier.weight(1f))
-                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Cores.TextoApagado)
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Cores.Enfeite)
                     }
                 }
                 Spacer(Modifier.height(6.dp))
@@ -461,7 +468,7 @@ private fun EditarCategoria(cat: Categoria?, despesa: Boolean, fechar: () -> Uni
 // =====================================================================
 
 @Composable
-fun TelaFixas(repo: Repositorio, voltar: () -> Unit) {
+fun TelaFixas(repo: Repositorio, oculto: Boolean, voltar: () -> Unit) {
     val d = repo.dados
     var editando by remember { mutableStateOf<ContaFixa?>(null) }
     var nova by rememberSaveable { mutableStateOf(false) }
@@ -473,13 +480,13 @@ fun TelaFixas(repo: Repositorio, voltar: () -> Unit) {
         listOf(true, false).forEach { despesa ->
             val lista = d.fixas.filter { it.despesa == despesa }.sortedBy { it.dia }
             if (lista.isNotEmpty()) Bloco(titulo = if (despesa) "Despesas fixas" else "Receitas fixas", acao = {
-                Text(Formato.moeda(lista.filter { it.ativa }.sumOf { it.valor }), color = if (despesa) Cores.Despesa else Cores.Receita, fontWeight = FontWeight.Bold)
+                Text(Formato.moeda(lista.filter { it.ativa }.sumOf { it.valor }, oculto), color = if (despesa) Cores.Despesa else Cores.Receita, fontWeight = FontWeight.Bold)
             }) {
                 lista.forEach { f ->
                     ItemLista(
                         f.descricao,
                         "Todo dia ${f.dia}" + (d.categoria(f.categoriaId)?.let { " · ${it.nome}" } ?: "") + if (!f.ativa) " · pausada" else "",
-                        Formato.moeda(f.valor), if (f.ativa) Cores.Texto else Cores.TextoApagado,
+                        Formato.moeda(f.valor, oculto), if (f.ativa) Cores.Texto else Cores.TextoApagado,
                     ) { editando = f }
                 }
             }
@@ -500,7 +507,7 @@ private fun EditarFixa(d: Dados, f: ContaFixa?, fechar: () -> Unit, excluir: (Co
     var despesa by rememberSaveable { mutableStateOf(f?.despesa ?: true) }
     var descricao by rememberSaveable { mutableStateOf(f?.descricao ?: "") }
     var valor by rememberSaveable { mutableLongStateOf(f?.valor ?: 0L) }
-    var dia by rememberSaveable { mutableIntStateOf(f?.dia ?: LocalDate.now().dayOfMonth) }
+    var dia by rememberSaveable { mutableIntStateOf(f?.dia ?: Relogio.hoje.dayOfMonth) }
     var categoriaId by rememberSaveable { mutableStateOf(f?.categoriaId) }
     var contaId by rememberSaveable { mutableStateOf(f?.contaId ?: d.contas.firstOrNull { !it.arquivada }?.id) }
     var ativa by rememberSaveable { mutableStateOf(f?.ativa ?: true) }
@@ -516,15 +523,15 @@ private fun EditarFixa(d: Dados, f: ContaFixa?, fechar: () -> Unit, excluir: (Co
                 Seletor("Dia do mês", (1..31).toList(), dia, { "Todo dia $it" }, { dia = it })
                 Seletor("Categoria", d.categorias.filter { it.despesa == despesa }, d.categoria(categoriaId), { it.nome }, { categoriaId = it.id })
                 Seletor(if (despesa) "Sai da conta" else "Entra na conta", d.contas.filter { !it.arquivada }, d.conta(contaId), { it.nome }, { contaId = it.id }, icone = { IconeBanco(it.banco, 26) })
-                if (f != null) Interruptor("Ativa", ativa, if (ativa) null else "Pausada: não lança nos próximos meses.") { ativa = it }
-                if (f != null) Text("Mudanças valem para os próximos meses.", color = Cores.TextoSuave, fontSize = 12.sp)
+                if (f != null) Interruptor("Ativa", ativa, if (ativa) null else "Pausada: some dos próximos meses até você ativar de novo.") { ativa = it }
+                if (f != null) Text("Mudanças valem para os próximos meses. O deste mês você muda tocando nele em Transações.", color = Cores.TextoSuave, fontSize = 12.sp)
                 if (f != null) TextButton(onClick = { excluir(f) }) { Text("Excluir conta fixa", color = Cores.Despesa) }
             }
         },
         confirmButton = {
             TextButton(enabled = descricao.isNotBlank() && valor > 0, onClick = {
                 salvar(
-                    (f ?: ContaFixa(0, "", 0, 1, despesa, null, null, YearMonth.now())).copy(
+                    (f ?: ContaFixa(0, "", 0, 1, despesa, null, null, YearMonth.from(Relogio.hoje))).copy(
                         descricao = descricao.trim(), valor = valor, dia = dia, despesa = despesa,
                         categoriaId = categoriaId, contaId = contaId, ativa = ativa,
                     ),
@@ -545,7 +552,7 @@ fun TelaBackup(repo: Repositorio, voltar: () -> Unit) {
     var aviso by remember { mutableStateOf<String?>(null) }
     var confirmarImportar by remember { mutableStateOf<android.net.Uri?>(null) }
     var confirmarApagar by remember { mutableStateOf(false) }
-    val hoje = LocalDate.now()
+    val hoje = Relogio.hoje
 
     val salvarBackup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) aviso = runCatching {
@@ -559,6 +566,15 @@ fun TelaBackup(repo: Repositorio, voltar: () -> Unit) {
             "Planilha salva. Abra no Excel ou no Google Planilhas."
         }.getOrElse { "Não foi possível salvar: ${it.message}" }
     }
+    val salvarOriginal = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) aviso = runCatching {
+            ctx.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(checkNotNull(repo.ilegivel()).toByteArray()) }
+            "Cópia do original salva."
+        }.getOrElse { "Não foi possível salvar: ${it.message}" }
+    }
+    var confirmarVolta by remember { mutableStateOf(false) }
+    val guardadoEm = repo.guardadoEm()
+    val naoAbriu = repo.ilegivel() != null
     val abrirBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) confirmarImportar = uri }
 
     TelaLista("Backup e planilha", voltar) {
@@ -571,6 +587,21 @@ fun TelaBackup(repo: Repositorio, voltar: () -> Unit) {
             BotaoPrincipal("Salvar backup") { salvarBackup.launch("financas-digital-$hoje.json") }
             Spacer(Modifier.height(10.dp))
             BotaoSecundario("Restaurar backup") { abrirBackup.launch(arrayOf("application/json", "application/octet-stream", "text/plain", "*/*")) }
+        }
+        if (naoAbriu) Bloco(titulo = "Arquivo que não abriu") {
+            Text("O app não conseguiu ler um arquivo de dados deste celular. O original está guardado, sem mudanças.", color = Cores.TextoSuave, fontSize = 13.sp)
+            Spacer(Modifier.height(14.dp))
+            BotaoPrincipal("Tentar abrir de novo") {
+                aviso = runCatching { if (repo.tentarIlegivel()) "Dados recuperados." else "Ainda não abriu. Salve uma cópia do original e guarde: uma versão nova do app pode conseguir ler." }
+                    .getOrElse { "Não foi possível recuperar: ${it.message}" }
+            }
+            Spacer(Modifier.height(10.dp))
+            BotaoSecundario("Salvar cópia do original") { salvarOriginal.launch("financas-digital-original-$hoje.json") }
+        }
+        if (guardadoEm != null) Bloco(titulo = "Desfazer a restauração") {
+            Text("Os dados que estavam aqui antes de restaurar (em ${Formato.data(guardadoEm)}) estão guardados.", color = Cores.TextoSuave, fontSize = 13.sp)
+            Spacer(Modifier.height(14.dp))
+            BotaoSecundario("Voltar aos dados de antes") { confirmarVolta = true }
         }
         Bloco(titulo = "Planilha") {
             Text("Todos os lançamentos num arquivo CSV, que abre no Excel ou no Google Planilhas.", color = Cores.TextoSuave, fontSize = 13.sp)
@@ -593,7 +624,7 @@ fun TelaBackup(repo: Repositorio, voltar: () -> Unit) {
     confirmarImportar?.let { uri ->
         Confirmar(
             "Restaurar backup",
-            "Os dados atuais deste celular serão trocados pelos do backup. Continuar?", "Restaurar",
+            "Os dados atuais deste celular serão trocados pelos do backup. Se for o arquivo errado, dá para voltar atrás aqui mesmo. Continuar?", "Restaurar",
             confirmar = {
                 confirmarImportar = null
                 aviso = runCatching {
@@ -603,6 +634,17 @@ fun TelaBackup(repo: Repositorio, voltar: () -> Unit) {
                 }.getOrElse { "Não foi possível restaurar: ${it.message ?: "arquivo inválido"}" }
             },
             cancelar = { confirmarImportar = null },
+        )
+    }
+    if (confirmarVolta) {
+        Confirmar(
+            "Voltar aos dados de antes",
+            "O app volta a ficar como estava antes de restaurar o backup. Os dados de agora ficam guardados no lugar deles.", "Voltar",
+            confirmar = {
+                confirmarVolta = false
+                aviso = runCatching { repo.voltarAoGuardado(); "Pronto, seus dados de antes voltaram." }.getOrElse { "Não foi possível voltar: ${it.message}" }
+            },
+            cancelar = { confirmarVolta = false },
         )
     }
     if (confirmarApagar) {

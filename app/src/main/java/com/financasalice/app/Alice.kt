@@ -41,7 +41,7 @@ import kotlin.random.Random
 
 /** O que a Alice fala no topo da Principal (as frases ficam em FrasesAlice). */
 object Alice {
-    /** Já apareceu desde que o app foi aberto? (uma vez por abertura) */
+    /** Já apareceu desde que o app foi aberto? (uma vez por abertura; voltar depois de um tempo fora conta, ver Relogio) */
     var jaFalou = false
 
     const val TEMPO_MS = 7_000L
@@ -115,8 +115,9 @@ object Alice {
 fun AliceAviso(d: Dados) {
     var visivel by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
-    val texto = remember { Alice.fala(d, LocalDateTime.now(), Alice.vistas(ctx)) }
-    LaunchedEffect(Unit) {
+    val abertura = Relogio.aberturas
+    val texto = remember(abertura) { Alice.fala(d, LocalDateTime.now(), Alice.vistas(ctx)) }
+    LaunchedEffect(abertura) {
         if (Alice.jaFalou) return@LaunchedEffect
         Alice.jaFalou = true
         Alice.lembrar(ctx, texto)

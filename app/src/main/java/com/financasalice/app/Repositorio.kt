@@ -4,51 +4,43 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import java.io.File
+import java.io.IOException
 import java.time.LocalDate
 import java.time.YearMonth
 
-/** Onde os dados ficam guardados. No app: arquivo no celular. Nos testes: memória. */
-interface Armazenamento {
-    fun ler(): String?
-    fun gravar(texto: String)
-}
-
-/** Arquivo interno do app (só o app lê). Grava num temporário e troca, para nunca corromper. */
-class ArmazenamentoArquivo(private val pasta: File) : Armazenamento {
-    private val arquivo get() = File(pasta, "dados.json")
-    private val copia get() = File(pasta, "dados.anterior.json")
-
-    override fun ler(): String? = listOf(arquivo, copia).firstNotNullOfOrNull { f ->
-        f.takeIf { it.exists() }?.readText()?.takeIf { t -> runCatching { Json.ler(t) }.isSuccess }
-    }
-
-    @Synchronized
-    override fun gravar(texto: String) {
-        val tmp = File(pasta, "dados.tmp")
-        tmp.writeText(texto)
-        if (arquivo.exists()) arquivo.copyTo(copia, overwrite = true)
-        if (!tmp.renameTo(arquivo)) { arquivo.writeText(texto); tmp.delete() }
-    }
-}
-
-class ArmazenamentoMemoria(var texto: String? = null) : Armazenamento {
-    override fun ler() = texto
-    override fun gravar(texto: String) { this.texto = texto }
-}
-
 /** Todos os dados do app, em memória (a tela se redesenha sozinha) e gravados a cada mudança. */
 class Repositorio(private val armazenamento: Armazenamento, private val hoje: () -> LocalDate = { LocalDate.now() }) {
-    var dados by mutableStateOf(armazenamento.ler()?.let { runCatching { Json.ler(it) }.getOrNull() } ?: Dados.inicial())
+    private val lidos: Dados? = armazenamento.ler()?.let { runCatching { Json.ler(it) }.getOrNull() }
+
+    var dados by mutableStateOf(atualizar(lidos ?: Dados.inicial()))
         private set
 
+    /** Havia dados neste celular, mas o arquivo não abriu: a tela avisa (o original fica guardado). */
+    var naoAbriu by mutableStateOf(armazenamento.perdeu)
+
+    /** A última mudança está na tela, mas não foi para o arquivo (celular sem espaço). */
+    var naoSalvou by mutableStateOf(false)
+
     init {
+        if (lidos != null && lidos != dados) gravar()
         garantirFixas(YearMonth.from(hoje()))
     }
 
+    /** Dados gravados por versões anteriores ganham o que falta: a fatura de cada compra e o dia do pagamento adiantado. */
+    private fun atualizar(d: Dados): Dados = Calculos.acertarPagamentos(
+        d.cartoes.filter { c -> d.lancamentos.any { it.tipo == Tipo.DESPESA_CARTAO && it.cartaoId == c.id && it.faturaRef == null } }
+            .fold(d) { x, c -> Calculos.organizarFaturas(x, c) },
+        hoje(),
+    )
+
     private fun mudar(f: (Dados) -> Dados) {
-        dados = f(dados)
-        armazenamento.gravar(Json.escrever(dados))
+        dados = Calculos.acertarPagamentos(f(dados), hoje())
+        gravar()
+    }
+
+    /** Sem espaço no celular: a mudança continua na memória, a tela avisa e a próxima gravação leva tudo. */
+    fun gravar() {
+        naoSalvou = try { armazenamento.gravar(Json.escrever(dados)); false } catch (e: IOException) { true }
     }
 
     private fun Dados.comId(): Pair<Long, Dados> = proximoId to copy(proximoId = proximoId + 1)
@@ -65,7 +57,7 @@ class Repositorio(private val armazenamento: Armazenamento, private val hoje: ()
 
     /** Novo lançamento. Despesa no cartão com [parcelas] > 1 vira uma parcela por mês. */
     fun adicionar(l: Lancamento, parcelas: Int = 1) = mudar { d ->
-        val novos = Calculos.parcelar(l, parcelas, d.proximoId)
+        val novos = Calculos.parcelar(l, parcelas, d.proximoId, fatura = d.faturaPara(l))
         d.copy(lancamentos = d.lancamentos + novos, proximoId = d.proximoId + novos.size)
     }
 
@@ -85,13 +77,23 @@ class Repositorio(private val armazenamento: Armazenamento, private val hoje: ()
         )
     }.also { garantirFixas(YearMonth.from(hoje())) }
 
-    fun salvar(l: Lancamento) = mudar { d -> d.copy(lancamentos = d.lancamentos.map { if (it.id == l.id) l else it }) }
+    private fun Dados.faturaPara(l: Lancamento): YearMonth? =
+        if (l.tipo != Tipo.DESPESA_CARTAO) l.faturaRef else cartao(l.cartaoId)?.let { Calculos.mesFatura(it, l.data) }
+
+    fun salvar(l: Lancamento) = mudar { d ->
+        d.copy(lancamentos = d.lancamentos.map { antes ->
+            if (antes.id != l.id) return@map antes
+            // Compra no cartão só troca de fatura se mudar o dia ou o cartão
+            val mesma = antes.faturaRef != null && antes.tipo == l.tipo && antes.data == l.data && antes.cartaoId == l.cartaoId
+            l.copy(faturaRef = if (mesma) antes.faturaRef else d.faturaPara(l))
+        })
+    }
 
     fun excluir(l: Lancamento, todasAsParcelas: Boolean = false) = mudar { d ->
         d.copy(lancamentos = d.lancamentos.filterNot { it.id == l.id || (todasAsParcelas && l.grupo != null && it.grupo == l.grupo) })
     }
 
-    fun marcarPago(l: Lancamento, pago: Boolean) = salvar(l.copy(pago = pago))
+    fun marcarPago(l: Lancamento, pago: Boolean) = salvar(l.copy(pago = pago, pagoEm = null))
 
     fun pagarFatura(cartao: Cartao, mes: YearMonth, valor: Centavos, contaId: Long, data: LocalDate) = mudar { d ->
         val (id, d2) = d.comId()
@@ -111,16 +113,29 @@ class Repositorio(private val armazenamento: Armazenamento, private val hoje: ()
         else d.copy(contas = d.contas.map { if (it.id == c.id) c else it })
     }
 
-    /** Só dá para apagar conta sem lançamentos; com lançamentos, ela é arquivada. */
+    /**
+     * Só dá para apagar conta sem histórico; com histórico, ela é arquivada. As contas fixas e o que
+     * ainda está a pagar por ela passam para outra conta em uso.
+     */
     fun excluirConta(c: Conta) = mudar { d ->
-        val usada = d.lancamentos.any { it.contaId == c.id || it.contaDestinoId == c.id }
-        if (usada) d.copy(contas = d.contas.map { if (it.id == c.id) it.copy(arquivada = true) else it })
-        else d.copy(contas = d.contas.filterNot { it.id == c.id })
+        val contas = if (Calculos.temHistorico(d, c)) d.contas.map { if (it.id == c.id) it.copy(arquivada = true) else it }
+            else d.contas.filterNot { it.id == c.id }
+        val outra = Calculos.contaSubstituta(d, c)?.id ?: return@mudar d.copy(contas = contas)
+        d.copy(
+            contas = contas,
+            fixas = d.fixas.map { if (it.contaId == c.id) it.copy(contaId = outra) else it },
+            lancamentos = d.lancamentos.map { if (it.contaId == c.id && !it.pago) it.copy(contaId = outra) else it },
+        )
     }
 
     fun salvarCartao(c: Cartao) = mudar { d ->
         if (c.id == 0L) d.comId().let { (id, d2) -> d2.copy(cartoes = d2.cartoes + c.copy(id = id)) }
-        else d.copy(cartoes = d.cartoes.map { if (it.id == c.id) c else it })
+        else {
+            val antes = d.cartao(c.id)
+            val d2 = d.copy(cartoes = d.cartoes.map { if (it.id == c.id) c else it })
+            if (antes == null || (antes.diaFechamento == c.diaFechamento && antes.diaVencimento == c.diaVencimento)) d2
+            else Calculos.organizarFaturas(d2, c, antes)
+        }
     }
 
     fun excluirCartao(c: Cartao) = mudar { d ->
@@ -148,7 +163,7 @@ class Repositorio(private val armazenamento: Armazenamento, private val hoje: ()
     fun salvarFixa(f: ContaFixa) {
         mudar { d ->
             if (f.id == 0L) d.comId().let { (id, d2) -> d2.copy(fixas = d2.fixas + f.copy(id = id)) }
-            else d.copy(fixas = d.fixas.map { if (it.id == f.id) f.copy(geradoAte = it.geradoAte) else it })
+            else Calculos.mudarFixa(d, f, hoje())
         }
         garantirFixas(YearMonth.from(hoje()))
     }
@@ -192,14 +207,35 @@ class Repositorio(private val armazenamento: Armazenamento, private val hoje: ()
 
     fun exportar(): String = Json.escrever(dados)
 
-    /** Troca tudo pelos dados do backup. Erro (arquivo errado) não mexe em nada. */
+    /** Troca tudo pelos dados do backup, guardando os de agora. Erro (arquivo errado) não mexe em nada. */
     fun importar(texto: String) {
         val novo = Json.ler(texto)
-        mudar { novo }
+        armazenamento.guardar(exportar())
+        mudar { atualizar(novo) }
         garantirFixas(YearMonth.from(hoje()))
     }
 
-    fun apagarTudo() = mudar { Dados.inicial() }
+    /** Dia em que os dados de antes da última restauração foram guardados. */
+    fun guardadoEm(): LocalDate? = armazenamento.guardadoEm()
+
+    /** Volta aos dados de antes da última restauração (os de agora ficam guardados no lugar deles). */
+    fun voltarAoGuardado() = importar(checkNotNull(armazenamento.guardado()) { "Não há dados guardados." })
+
+    /** O arquivo original que não abriu, para salvar uma cópia fora do app. */
+    fun ilegivel(): String? = armazenamento.ilegiveis().firstOrNull()
+
+    /** Tenta de novo os arquivos que não abriram (uma versão nova do app pode saber ler). */
+    fun tentarIlegivel(): Boolean {
+        val texto = armazenamento.ilegiveis().firstOrNull { t -> runCatching { Json.ler(t) }.isSuccess } ?: return false
+        importar(texto)
+        armazenamento.descartarIlegiveis()
+        return true
+    }
+
+    fun apagarTudo() {
+        mudar { Dados.inicial() }
+        if (!naoSalvou) armazenamento.apagarCopias()
+    }
 
     /** Planilha (CSV, abre no Excel/Sheets) com todos os lançamentos. */
     fun planilha(): String {
