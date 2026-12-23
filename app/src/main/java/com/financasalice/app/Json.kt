@@ -54,7 +54,7 @@ object Json {
                 Cartao(it.getLong("id"), it.getString("nome"), it.optLong("limite"), it.optInt("diaFechamento", 1),
                     it.optInt("diaVencimento", 10), it.optBoolean("arquivado"))
             },
-            categorias = lista(o, "categorias") { Categoria(it.getLong("id"), it.getString("nome"), it.optBoolean("despesa", true), it.optLong("cor", 0xFF8E8E93)) },
+            categorias = lista(o, "categorias") { Categoria(it.getLong("id"), it.getString("nome"), it.optBoolean("despesa", true), CoresCategoria.atual(it.optLong("cor", 0xFF8E8E93))) },
             lancamentos = lista(o, "lancamentos") {
                 Lancamento(
                     id = it.getLong("id"),

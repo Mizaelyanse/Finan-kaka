@@ -7,6 +7,7 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -166,6 +167,28 @@ class PrintsTest {
         val c = Categoria(1, "Alimentação", true, 0xFFC9A66B)
         tela.setContent { TemaAlice { PopupGatinho(c, 34_250, 30_000) {} } }
         print("14_bronca_gatinho")
+    }
+
+    /** Filtro por cor da categoria (pedido de usuária): toca na cor e vê só aquela categoria. */
+    @Test fun filtroPorCategoria() {
+        Alice.jaFalou = true
+        val r = Repositorio.doApp(tela.activity)
+        val conta = r.dados.contas[0].id
+        val m = LocalDate.now().withDayOfMonth(1)
+        listOf(Triple("Lanchonete do Zé", 1_195L, 15), Triple("Sorveteria", 2_600L, 12), Triple("Espetinho", 3_800L, 7), Triple("Marmita", 1_808L, 3)).forEach { (n, v, dia) ->
+            r.adicionar(Lancamento(0, Tipo.DESPESA, v, n, m.withDayOfMonth(dia), r.dados.categorias.first { it.nome == "Alimentação" }.id, conta))
+        }
+        r.adicionar(Lancamento(0, Tipo.DESPESA, 10_000, "Ração", m.withDayOfMonth(9), r.dados.categorias.first { it.nome == "Pets" }.id, conta))
+        abrir()
+        clica("Transações")
+        print("25_filtro_todas")
+        clica("Alimentação")
+        print("26_filtro_alimentacao")
+        tela.onAllNodesWithText("Lanchonete do Zé").assertCountEquals(1)
+        tela.onAllNodesWithText("Ração").assertCountEquals(0)
+        tela.onAllNodesWithText("5 lançamentos").assertCountEquals(1)
+        clica("Alimentação") // de novo: volta para todas
+        tela.onAllNodesWithText("5 lançamentos").assertCountEquals(0)
     }
 
     /** Fluxo inteiro: digita "iFood", o app marca sozinho, salva e a Alice comenta. */

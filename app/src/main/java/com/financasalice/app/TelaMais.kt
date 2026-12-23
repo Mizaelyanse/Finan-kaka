@@ -368,11 +368,6 @@ fun TelaFatura(repo: Repositorio, cartao: Cartao, mes: YearMonth, oculto: Boolea
 // Categorias
 // =====================================================================
 
-private val paletaCategorias = listOf(
-    0xFF8E8E93, 0xFF6FA287, 0xFFC9A66B, 0xFF6C8EBF, 0xFFB07AA1, 0xFFC96F6F, 0xFF7FB3B3, 0xFF9C8FCF,
-    0xFFD08A5C, 0xFFA3A36B, 0xFF5F7A8C, 0xFF5C5C61, 0xFFD9D9DE, 0xFF4E6E58, 0xFF8C5F5F, 0xFF6B6B8F,
-)
-
 @Composable
 fun TelaCategorias(repo: Repositorio, voltar: () -> Unit) {
     val d = repo.dados
@@ -410,7 +405,7 @@ fun TelaCategorias(repo: Repositorio, voltar: () -> Unit) {
 @Composable
 private fun EditarCategoria(cat: Categoria?, despesa: Boolean, fechar: () -> Unit, excluir: (Categoria) -> Unit, salvar: (Categoria) -> Unit) {
     var nome by rememberSaveable { mutableStateOf(cat?.nome ?: "") }
-    var cor by rememberSaveable { mutableLongStateOf(cat?.cor ?: paletaCategorias.first()) }
+    var cor by rememberSaveable { mutableLongStateOf(cat?.cor ?: CoresCategoria.paleta.first()) }
     AlertDialog(
         onDismissRequest = fechar,
         containerColor = Cores.CartaoAlto,
@@ -420,7 +415,7 @@ private fun EditarCategoria(cat: Categoria?, despesa: Boolean, fechar: () -> Uni
                 Campo("Nome", nome, { nome = it })
                 Text("Cor", color = Cores.TextoSuave, fontSize = 13.sp)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    paletaCategorias.forEach { c ->
+                    CoresCategoria.paleta.forEach { c ->
                         Box(
                             Modifier.size(34.dp).clip(CircleShape).background(Color(c.toInt()))
                                 .border(if (c == cor) 3.dp else 0.dp, Cores.Texto, CircleShape).clickable { cor = c },

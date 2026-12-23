@@ -1,5 +1,6 @@
 package com.financasalice.app
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -28,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
@@ -39,14 +41,19 @@ import java.time.YearMonth
 
 enum class Filtro(val rotulo: String) { Todos("Todos"), Receitas("Receitas"), Despesas("Despesas"), Cartao("Cartão"), Pendentes("A pagar") }
 
+/** Lançamentos sem categoria também têm a sua bolinha no filtro. */
+private const val SEM_CATEGORIA = 0L
+
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun TelaLancamentos(repo: Repositorio, mes: YearMonth, mudarMes: (YearMonth) -> Unit, oculto: Boolean, abrir: (Lancamento) -> Unit) {
     val d = repo.dados
     var filtro by rememberSaveable { mutableStateOf(Filtro.Todos) }
     var busca by rememberSaveable { mutableStateOf("") }
+    var categoria by rememberSaveable { mutableStateOf<Long?>(null) } // null = todas
 
     val doMes = d.lancamentos.filter { Calculos.doMes(it, mes) }
-    val lista = doMes.filter { l ->
+    val doTipo = doMes.filter { l ->
         when (filtro) {
             Filtro.Todos -> true
             Filtro.Receitas -> l.tipo == Tipo.RECEITA
@@ -54,7 +61,11 @@ fun TelaLancamentos(repo: Repositorio, mes: YearMonth, mudarMes: (YearMonth) -> 
             Filtro.Cartao -> l.tipo == Tipo.DESPESA_CARTAO
             Filtro.Pendentes -> !l.pago && (l.tipo == Tipo.DESPESA || l.tipo == Tipo.RECEITA)
         }
-    }.filter { l ->
+    }
+    // Só as categorias usadas no mês, sempre na mesma ordem (a dos cadastros)
+    val usadas = doTipo.map { it.categoriaId ?: SEM_CATEGORIA }.toSet() + setOfNotNull(categoria)
+    val categorias = d.categorias.filter { it.id in usadas }.map { it.id } + listOf(SEM_CATEGORIA).filter { it in usadas }
+    val lista = doTipo.filter { categoria == null || (it.categoriaId ?: SEM_CATEGORIA) == categoria }.filter { l ->
         busca.isBlank() || listOf(l.descricao, d.categoria(l.categoriaId)?.nome.orEmpty(), l.observacao).any { it.contains(busca.trim(), ignoreCase = true) }
     }.sortedWith(compareByDescending<Lancamento> { it.data }.thenByDescending { it.id })
 
@@ -90,19 +101,36 @@ fun TelaLancamentos(repo: Repositorio, mes: YearMonth, mudarMes: (YearMonth) -> 
                 Spacer(Modifier.height(12.dp))
                 Campo("Buscar", busca, { busca = it })
                 Spacer(Modifier.height(10.dp))
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Filtro.entries.forEach { f ->
-                        val sel = f == filtro
-                        Text(
-                            f.rotulo, fontSize = 12.sp, maxLines = 1,
-                            color = if (sel) Cores.SobreDestaque else Cores.TextoSuave,
-                            fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
-                            modifier = Modifier.clip(RoundedCornerShape(50)).background(if (sel) Cores.Destaque else Cores.Cartao)
-                                .clickable { filtro = f }.padding(horizontal = 11.dp, vertical = 7.dp),
-                        )
+            }
+            // Filtros grudados no topo: continuam à mão enquanto a lista rola
+            stickyHeader(key = "filtros") {
+                Column(Modifier.fillMaxWidth().background(Cores.Fundo).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Filtro.entries.forEach { f -> PilulaFiltro(f.rotulo, f == filtro) { filtro = f } }
+                    }
+                    if (categorias.isNotEmpty()) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        categorias.forEach { id ->
+                            val c = d.categoria(id)
+                            // Tocar de novo na mesma cor volta para todas
+                            PilulaFiltro(c?.nome ?: "Sem categoria", id == categoria, corCategoria(c)) { categoria = if (categoria == id) null else id }
+                        }
+                    }
+                    categoria?.let { id ->
+                        val c = d.categoria(id)
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(corCategoria(c).copy(alpha = 0.18f)).padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text("${c?.nome ?: "Sem categoria"} em ${Formato.mes(mes).lowercase()}", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                Text(if (lista.size == 1) "1 lançamento" else "${lista.size} lançamentos", color = Cores.TextoSuave, fontSize = 12.sp)
+                            }
+                            Text(Formato.moeda(lista.sumOf { it.valor }, oculto), fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                        }
                     }
                 }
-                Spacer(Modifier.height(6.dp))
+            }
+            item {
                 if (lista.isEmpty()) {
                     if (doMes.isEmpty()) VazioIlustrado("Nenhuma transação em ${Formato.mes(mes).lowercase()}", "Adicione suas receitas e despesas usando o botão (+).")
                     else Vazio("Nada encontrado com esse filtro.", Modifier.padding(top = 20.dp))
@@ -118,6 +146,20 @@ fun TelaLancamentos(repo: Repositorio, mes: YearMonth, mudarMes: (YearMonth) -> 
                 }
             }
         }
+    }
+}
+
+/** Pílula de filtro. Com [cor], leva a bolinha da categoria e fica toda na cor quando escolhida. */
+@Composable
+private fun PilulaFiltro(texto: String, escolhida: Boolean, cor: Color? = null, tocar: () -> Unit) {
+    val fundo = if (escolhida) cor ?: Cores.Destaque else Cores.Cartao
+    val tinta = if (!escolhida) (if (cor == null) Cores.TextoSuave else Cores.Texto) else if (cor != null && cor.luminance() > 0.3f) Color.Black else Color.White
+    Row(
+        Modifier.clip(RoundedCornerShape(50)).background(fundo).clickable(onClick = tocar).padding(horizontal = 11.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (cor != null && !escolhida) { Bolinha(cor, 13.dp); Spacer(Modifier.width(6.dp)) }
+        Text(texto, fontSize = 12.sp, maxLines = 1, color = tinta, fontWeight = if (escolhida) FontWeight.Bold else FontWeight.Normal)
     }
 }
 

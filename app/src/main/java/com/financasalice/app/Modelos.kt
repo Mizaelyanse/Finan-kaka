@@ -117,14 +117,14 @@ data class Dados(
             var id = 1L
             val contas = listOf(Conta(id++, "Carteira"), Conta(id++, "Banco"))
             val desp = listOf(
-                "Moradia" to 0xFF8E8E93, "Mercado" to 0xFF6FA287, "Alimentação" to 0xFFC9A66B,
-                "Transporte" to 0xFF6C8EBF, "Contas da casa" to 0xFFB07AA1, "Saúde" to 0xFFC96F6F,
-                "Lazer" to 0xFF7FB3B3, "Educação" to 0xFF9C8FCF, "Compras" to 0xFFD08A5C,
-                "Pets" to 0xFFA3A36B, "Assinaturas" to 0xFF5F7A8C, "Outros" to 0xFF5C5C61,
+                "Moradia" to 0xFFE6B800, "Mercado" to 0xFF2EAD5B, "Alimentação" to 0xFFFF7A00,
+                "Transporte" to 0xFF2F80ED, "Contas da casa" to 0xFF8D6E63, "Saúde" to 0xFFE5383B,
+                "Lazer" to 0xFF00ACC1, "Educação" to 0xFF8447E0, "Compras" to 0xFFEC407A,
+                "Pets" to 0xFFA0B400, "Assinaturas" to 0xFF78909C, "Outros" to 0xFF9E9E9E,
             )
             val rec = listOf(
-                "Salário" to 0xFF6FA287, "Renda extra" to 0xFF7FB3B3, "Presente" to 0xFFC9A66B,
-                "Rendimentos" to 0xFF6C8EBF, "Outros" to 0xFF5C5C61,
+                "Salário" to 0xFF2EAD5B, "Renda extra" to 0xFF00ACC1, "Presente" to 0xFFFF7A00,
+                "Rendimentos" to 0xFF2F80ED, "Outros" to 0xFF9E9E9E,
             )
             val categorias = desp.map { Categoria(id++, it.first, true, it.second) } +
                 rec.map { Categoria(id++, it.first, false, it.second) }

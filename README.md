@@ -17,7 +17,7 @@ app avisa e instala por cima, sem perder os dados.
 - **Principal**: saldo atual em contas (com olho para esconder), receitas e despesas do mês,
   previsto para o fim do mês, contas, cartões, contas a pagar, despesas por categoria e últimas transações.
 - **Botão +**: receita, despesa, despesa no cartão (parcelada ou não) e transferência.
-- **Transações**: mês a mês, por dia, com busca e filtros (receitas, despesas, cartão, a pagar).
+- **Transações**: mês a mês, por dia, com busca, filtros (receitas, despesas, cartão, a pagar) e filtro pela cor da categoria.
 - **Planejamento**: limite de gasto por categoria e gráfico dos últimos 6 meses.
 - **Mais → Gerenciar**: contas, cartões (fatura, pagamento, limite), metas, categorias, contas fixas
   (lançadas sozinhas todo mês), backup/restaurar e planilha (CSV para Excel).

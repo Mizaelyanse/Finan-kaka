@@ -220,6 +220,23 @@ class CalculosTest {
         assertEquals(0, Json.ler(r.exportar()).comparacoes.size)
     }
 
+    @Test fun coresAntigasViramVivas() {
+        val r = repo()
+        val comida = r.dados.categorias.first { it.nome == "Alimentação" }
+        assertEquals(0xFFFF7A00, comida.cor)
+        // Despesas: nenhuma cor repetida, todas da paleta
+        val cores = r.dados.categorias.filter { it.despesa }.map { it.cor }
+        assertEquals(cores.size, cores.toSet().size)
+        assertTrue(CoresCategoria.paleta.containsAll(cores))
+        // Arquivo antigo, com o bege, e uma cor que não era da paleta
+        r.salvarCategoria(comida.copy(cor = 0xFFC9A66B)); r.salvarCategoria(Categoria(0, "Moto", true, 0xFF123456))
+        val lido = Json.ler(r.exportar())
+        assertEquals(0xFFFF7A00, lido.categorias.first { it.nome == "Alimentação" }.cor)
+        assertEquals(0xFF123456, lido.categorias.first { it.nome == "Moto" }.cor)
+        // Trocar de novo não muda nada
+        assertTrue(CoresCategoria.paleta.all { CoresCategoria.atual(it) == it })
+    }
+
     @Test fun nivelDaBronca() {
         assertEquals(0, Calculos.nivelBronca(30_000, 30_000))
         assertEquals(1, Calculos.nivelBronca(30_001, 30_000))
