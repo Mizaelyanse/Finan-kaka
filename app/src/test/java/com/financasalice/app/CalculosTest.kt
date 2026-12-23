@@ -110,17 +110,54 @@ class CalculosTest {
         assertEquals(-10_000L - 7_000L, res.previsto)
     }
 
-    @Test fun falasDaAlice() {
+    private fun assuntos(r: Repositorio, q: java.time.LocalDateTime) = Alice.assuntos(r.dados, q).map { it.second }
+
+    @Test fun frasesDaAliceSaoCurtasESemRepetir() {
+        val todas = FrasesAlice.todas()
+        println("Alice tem ${todas.size} frases")
+        assertTrue(todas.size > 130)
+        assertEquals(emptyList<String>(), todas.filter { it.length > 72 })
+        assertEquals(emptyList<String>(), todas.groupBy { it }.filter { it.value.size > 1 }.keys.toList())
+    }
+
+    @Test fun aliceFalaDoQueEstaAcontecendo() {
         val r = repo()
-        val manha = java.time.LocalDateTime.of(2026, 12, 14, 9, 0) // segunda-feira, antes do dia 20
-        assertEquals("Bom dia! Ainda não anotou nada esse mês!", Alice.fala(r.dados, manha))
+        val manha = java.time.LocalDateTime.of(2026, 12, 14, 9, 0) // segunda-feira
+        assertTrue(FrasesAlice.semLancamento in assuntos(r, manha))
+        // De madrugada, só frase de madrugada
+        assertEquals(listOf(FrasesAlice.madrugada), assuntos(r, manha.withHour(2)))
+        assertTrue("Sério? Essas horas? Vou nem perguntar." in FrasesAlice.madrugada)
+
         val banco = r.dados.contas[1].id
-        r.adicionar(Lancamento(0, Tipo.RECEITA, 100_000, "Salário", dia(12, 5), contaId = banco))
-        assertEquals("Bom dia! Semana nova, gastos poucos, tá?", Alice.fala(r.dados, manha))
-        r.adicionar(Lancamento(0, Tipo.DESPESA, 150_000, "Aluguel", dia(12, 6), contaId = banco))
-        val noite = java.time.LocalDateTime.of(2026, 12, 21, 21, 0)
-        assertEquals("Boa noite! Mês no vermelho... hoje só olha, não compra!", Alice.fala(r.dados, noite))
-        assertEquals("Gastando até essa hora? Vai dormir!", Alice.fala(r.dados, noite.withHour(2)))
+        r.adicionar(Lancamento(0, Tipo.RECEITA, 100_000, "Salário", dia(12, 14), contaId = banco))
+        r.adicionar(Lancamento(0, Tipo.DESPESA, 20_000, "Luz", dia(12, 15), contaId = banco, pago = false))
+        var a = assuntos(r, manha)
+        assertTrue(FrasesAlice.dinheiroHoje in a && FrasesAlice.venceAmanha in a && FrasesAlice.manha in a)
+        assertFalse(FrasesAlice.semLancamento in a || FrasesAlice.vermelho in a || FrasesAlice.atrasada in a)
+        assertTrue(FrasesAlice.venceHoje in assuntos(r, manha.plusDays(1)))
+        assertTrue(FrasesAlice.atrasada in assuntos(r, manha.plusDays(2)))
+        // Dia 21: sumiu há 6 dias, e está sobrando dinheiro
+        a = assuntos(r, manha.plusDays(7).withHour(21))
+        assertTrue(FrasesAlice.sumiu in a && FrasesAlice.sobrando in a && FrasesAlice.noite in a)
+        // Gastou mais do que ganhou
+        r.adicionar(Lancamento(0, Tipo.DESPESA, 150_000, "Aluguel", dia(12, 14), contaId = banco))
+        assertTrue(FrasesAlice.vermelho in assuntos(r, manha))
+        assertTrue(assuntos(r, java.time.LocalDateTime.of(2026, 12, 25, 10, 0)).any { "Feliz Natal! Hoje eu não reclamo de nada." in it })
+    }
+
+    @Test fun aliceNaoRepeteAsUltimasFalas() {
+        val r = repo()
+        val q = java.time.LocalDateTime.of(2026, 12, 14, 9, 0)
+        val sorte = kotlin.random.Random(1)
+        val vistas = mutableListOf<String>()
+        // 30 aberturas seguidas na mesma manhã: nenhuma frase repetida
+        repeat(30) { vistas += Alice.fala(r.dados, q, vistas, sorte) }
+        assertEquals(30, vistas.toSet().size)
+        // Madrugada: usa todas antes de repetir, e depois volta para a mais antiga
+        val noite = mutableListOf<String>()
+        repeat(FrasesAlice.madrugada.size) { noite += Alice.fala(r.dados, q.withHour(3), noite, sorte) }
+        assertEquals(FrasesAlice.madrugada.toSet(), noite.toSet())
+        assertEquals(noite.first(), Alice.fala(r.dados, q.withHour(3), noite, sorte))
     }
 
     @Test fun nivelDaBronca() {
