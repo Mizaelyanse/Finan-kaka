@@ -70,15 +70,17 @@ object Calculos {
         compras.groupBy { it.grupo ?: -it.id }.values.forEach { grupo ->
             val primeira = dataDaCompra(grupo)
             var ultima: YearMonth? = null
+            val usadas = HashSet<YearMonth>()
             grupo.sortedBy { it.parcela }.forEach { l ->
                 val atual = faturaDe(antes, l)
                 val certa = if (primeira == null) mesFatura(cartao, l.data) else mesFatura(cartao, primeira).plusMonths(l.parcela - 1L)
                 var m = if (atual in pagas || certa in pagas) atual else certa
                 if (primeira != null && atual !in pagas) {
                     ultima?.let { u -> if (!m.isAfter(u)) m = u.plusMonths(1) }
-                    while (m != atual && m in pagas) m = m.plusMonths(1)
+                    while (m in usadas || (m != atual && m in pagas)) m = m.plusMonths(1)
                 }
-                ultima = m
+                usadas += m
+                ultima = maxOf(ultima ?: m, m)
                 faturas[l.id] = m
             }
         }
@@ -151,6 +153,12 @@ object Calculos {
         val usados = d.lancamentos.filter { it.contaId in emUso && it.fixaId == null }
         return (usados.filter { it.tipo == tipo }.maxByOrNull { it.id } ?: usados.maxByOrNull { it.id })?.contaId
             ?: d.contas.firstOrNull { !it.arquivada }?.id
+    }
+
+    /** Cartão da última compra (senão, o primeiro em uso). */
+    fun cartaoProvavel(d: Dados): Long? {
+        val emUso = d.cartoes.filter { !it.arquivado }.map { it.id }
+        return d.lancamentos.filter { it.tipo == Tipo.DESPESA_CARTAO && it.cartaoId in emUso }.maxByOrNull { it.id }?.cartaoId ?: emUso.firstOrNull()
     }
 
     /** Quem recebe as contas fixas e as contas a pagar de uma conta que vai ser excluída ou arquivada. */

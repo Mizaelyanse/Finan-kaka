@@ -98,7 +98,7 @@ fun imagemGatinho(categoria: String): Int = when (categoria.lowercase()) {
 
 /** Pop-up da bronca: gatinho gordinho, frase e quanto já foi gasto. */
 @Composable
-fun PopupGatinho(categoria: Categoria, gasto: Centavos, limite: Centavos, nivel: Int = 1, proximo: (() -> Unit)? = null, fechar: () -> Unit) {
+fun PopupGatinho(categoria: Categoria, gasto: Centavos, limite: Centavos, nivel: Int = 1, oculto: Boolean = false, proximo: (() -> Unit)? = null, fechar: () -> Unit) {
     Dialog(onDismissRequest = fechar) {
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Cores.CartaoAlto).padding(24.dp),
@@ -115,7 +115,7 @@ fun PopupGatinho(categoria: Categoria, gasto: Centavos, limite: Centavos, nivel:
             Text(fraseGatinho(categoria.nome, nivel), fontSize = 17.sp, textAlign = TextAlign.Center, color = Cores.Texto, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(14.dp))
             Text(
-                "${categoria.nome} este mês: ${Formato.moeda(gasto)}\nLimite: ${Formato.moeda(limite)}",
+                "${categoria.nome} este mês: ${Formato.moeda(gasto, oculto)}\nLimite: ${Formato.moeda(limite, oculto)}",
                 fontSize = 13.sp, color = Cores.TextoSuave, textAlign = TextAlign.Center,
                 modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(Cores.Cartao).padding(horizontal = 14.dp, vertical = 8.dp),
             )
@@ -209,7 +209,7 @@ fun TelaGatinho(repo: Repositorio, voltar: () -> Unit) {
         val atual = d.avisos.firstOrNull { it.categoriaId == c.id }
         var v by remember(c.id) { mutableLongStateOf(atual?.limite ?: 30_000L) }
         AlertDialog(
-            onDismissRequest = { editando = null },
+            onDismissRequest = { editando = null }, properties = DialogoDeCadastro,
             containerColor = Cores.CartaoAlto,
             title = { Text("Bronca em ${c.nome}", fontWeight = FontWeight.Bold) },
             text = {

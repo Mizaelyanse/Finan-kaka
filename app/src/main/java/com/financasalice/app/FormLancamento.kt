@@ -1,5 +1,6 @@
 package com.financasalice.app
 
+import androidx.compose.runtime.remember
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -63,10 +64,12 @@ fun FormLancamento(repo: Repositorio, tipoInicial: Tipo, existente: Lancamento?,
     var categoriaId by rememberSaveable { mutableStateOf(existente?.categoriaId) }
     var contaId by rememberSaveable { mutableStateOf(existente?.contaId ?: Calculos.contaProvavel(d, tipoInicial)) }
     var destinoId by rememberSaveable { mutableStateOf(existente?.contaDestinoId ?: contasAtivas.firstOrNull { it.id != contaId }?.id) }
-    var cartaoId by rememberSaveable { mutableStateOf(existente?.cartaoId ?: cartoesAtivos.firstOrNull()?.id) }
+    var cartaoId by rememberSaveable { mutableStateOf(existente?.cartaoId ?: Calculos.cartaoProvavel(d)) }
     var dataTexto by rememberSaveable { mutableStateOf((existente?.data ?: hoje).toString()) }
     val data = LocalDate.parse(dataTexto)
-    var pago by rememberSaveable { mutableStateOf(existente?.pago ?: !LocalDate.parse(dataTexto).isAfter(hoje)) }
+    // Até a pessoa mexer no botão, a data decide: hoje ou antes, já pago
+    var pagoManual by rememberSaveable { mutableStateOf(existente?.pago) }
+    val pago = pagoManual ?: !data.isAfter(hoje)
     var parcelas by rememberSaveable { mutableIntStateOf(1) }
     var repetir by rememberSaveable { mutableStateOf(false) }
     var observacao by rememberSaveable { mutableStateOf(existente?.observacao ?: "") }
@@ -89,15 +92,19 @@ fun FormLancamento(repo: Repositorio, tipoInicial: Tipo, existente: Lancamento?,
         Tipo.TRANSFERENCIA -> "transferência"; Tipo.PAGAMENTO_FATURA -> "pagamento de fatura"
     }
 
+    val gravou = remember { booleanArrayOf(false) } // dois toques rápidos não lançam duas vezes
     fun salvar() {
+        if (gravou[0]) return
         erro = when {
             valor <= 0 -> "Digite o valor."
             tipo == Tipo.DESPESA_CARTAO && cartaoId == null -> "Cadastre um cartão primeiro (Mais → Cartões de crédito)."
+            tipo != Tipo.DESPESA_CARTAO && contasAtivas.isEmpty() -> "Cadastre uma conta primeiro (Mais → Contas)."
             tipo != Tipo.DESPESA_CARTAO && contaId == null -> "Escolha a conta."
             tipo == Tipo.TRANSFERENCIA && (destinoId == null || destinoId == contaId) -> "Escolha uma conta de destino diferente da de origem."
             else -> null
         }
         if (erro != null) return
+        gravou[0] = true
         val base = Lancamento(
             id = existente?.id ?: 0,
             tipo = tipo,
@@ -127,12 +134,13 @@ fun FormLancamento(repo: Repositorio, tipoInicial: Tipo, existente: Lancamento?,
         fechar()
     }
 
-    Column(Modifier.fillMaxSize().background(Cores.Fundo)) {
+    // Com o teclado aberto, o botão Salvar sobe junto e continua à mão
+    Column(Modifier.fillMaxSize().background(Cores.Fundo).imePadding()) {
         Topo(if (existente == null) "Nova $nomeTipo".replace("Nova pagamento", "Novo pagamento") else "Editar $nomeTipo", voltar) {
             if (existente != null) IconButton(onClick = { excluir = true }) { Icon(Icons.Filled.Delete, contentDescription = "Excluir", tint = Cores.Despesa) }
         }
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).imePadding().padding(16.dp),
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             if (existente == null) Segmentos(tiposEscolha, tipo, { it.rotulo.replace("Despesa cartão", "Cartão").replace("Transferência", "Transf.") }, { tipo = it; categoriaId = null })
@@ -183,17 +191,14 @@ fun FormLancamento(repo: Repositorio, tipoInicial: Tipo, existente: Lancamento?,
                 else -> Seletor(if (tipo == Tipo.RECEITA) "Entra na conta" else "Sai da conta", contasAtivas, d.conta(contaId), { it.nome }, { contaId = it.id }, icone = { IconeBanco(it.banco, 26) })
             }
 
-            CampoData(if (tipo == Tipo.DESPESA_CARTAO) "Data da compra" else "Data", data, {
-                dataTexto = it.toString()
-                if (existente == null) pago = !it.isAfter(hoje)
-            })
+            CampoData(if (tipo == Tipo.DESPESA_CARTAO) "Data da compra" else "Data", data, { dataTexto = it.toString() })
 
             if (tipo == Tipo.RECEITA || tipo == Tipo.DESPESA) {
                 Interruptor(if (tipo == Tipo.RECEITA) "Já recebido" else "Já pago", pago, when {
                     !pago -> "Fica em \"a pagar\" e não mexe no saldo até marcar como pago."
                     data.isAfter(hoje) -> "Já conta no saldo, mesmo vencendo depois."
                     else -> null
-                }) { pago = it }
+                }) { pagoManual = it }
                 if (existente == null) Interruptor("Repetir todo mês", repetir, "Vira uma conta fixa: o app lança sozinho todo mês (edite em Mais → Contas fixas).") { repetir = it }
             }
 

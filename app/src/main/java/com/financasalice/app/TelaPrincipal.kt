@@ -311,9 +311,9 @@ fun ResumoCartao(d: Dados, c: Cartao, mes: YearMonth, oculto: Boolean, tocar: ()
             }
         }
         Spacer(Modifier.height(8.dp))
-        Progresso(if (c.limite > 0) usado.toFloat() / c.limite else 0f, if (usado > c.limite) Cores.Despesa else Cores.Cartao2, altura = 6.dp)
+        Progresso(if (c.limite > 0) usado.toFloat() / c.limite else 0f, if (c.limite > 0 && usado > c.limite) Cores.Despesa else Cores.Cartao2, altura = 6.dp)
         Spacer(Modifier.height(4.dp))
-        Text("Limite disponível: ${Formato.moeda(c.limite - usado, oculto)} de ${Formato.moeda(c.limite, oculto)}", fontSize = 12.sp, color = Cores.TextoSuave)
+        Text(if (c.limite > 0) "Limite disponível: ${Formato.moeda(c.limite - usado, oculto)} de ${Formato.moeda(c.limite, oculto)}" else "Em aberto: ${Formato.moeda(usado, oculto)} · limite não informado", fontSize = 12.sp, color = Cores.TextoSuave)
     }
 }
 

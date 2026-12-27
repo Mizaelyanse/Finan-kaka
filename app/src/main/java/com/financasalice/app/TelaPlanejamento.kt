@@ -118,7 +118,7 @@ fun TelaPlanejamento(repo: Repositorio, mes: YearMonth, mudarMes: (YearMonth) ->
         val atual = d.orcamentos.firstOrNull { it.categoriaId == c.id }?.limite ?: 0L
         var v by remember(c.id) { mutableLongStateOf(atual) }
         AlertDialog(
-            onDismissRequest = { limiteDe = null },
+            onDismissRequest = { limiteDe = null }, properties = DialogoDeCadastro,
             containerColor = Cores.CartaoAlto,
             title = { Text("Limite: ${c.nome}", fontWeight = FontWeight.Bold) },
             text = {

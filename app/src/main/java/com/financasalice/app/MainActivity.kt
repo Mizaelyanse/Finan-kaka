@@ -177,7 +177,9 @@ fun App(tutorial: Boolean = false, fimTutorial: () -> Unit = {}) {
     var oculto by rememberSaveable { mutableStateOf(Preferencias.oculto(ctx)) }
     var subAtual by rememberSaveable { mutableStateOf<String?>(null) }
     val sub = subAtual
-    val abrirSub: (String?) -> Unit = { nova -> subAtual?.let { if (it != nova) memoria.removeState(it) }; subAtual = nova }
+    // O que acabou de acontecer (salvou, pagou, excluiu), com "Desfazer" quando dá
+    var recado by remember { mutableStateOf<Recado?>(null) }
+    val abrirSub: (String?) -> Unit = { nova -> recado = null; subAtual?.let { if (it != nova) memoria.removeState(it) }; subAtual = nova }
     // Formulário: tipo novo ou id do lançamento sendo editado
     var formTipo by rememberSaveable { mutableStateOf<Tipo?>(null) }
     var formId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -207,20 +209,18 @@ fun App(tutorial: Boolean = false, fimTutorial: () -> Unit = {}) {
         val aviso = repo.dados.avisos.firstOrNull { it.categoriaId == cat }
         val categoria = repo.dados.categoria(cat)
         if (aviso != null && categoria != null) {
-            PopupGatinho(categoria, Calculos.gastoNaCategoria(repo.dados, cat, m), aviso.limite, nivel) { bronca = null }
+            PopupGatinho(categoria, Calculos.gastoNaCategoria(repo.dados, cat, m), aviso.limite, nivel, oculto) { bronca = null }
         } else bronca = null
     }
 
     // Alice comentando o gasto evitável que acabou de ser salvo
     var alerta by remember { mutableStateOf<Evitavel.Alerta?>(null) }
-    alerta?.let { a -> PopupEvitavel(a, verDetalhes = { alerta = null; abrirSub(Sub.EVITAVEIS) }) { alerta = null } }
-
-    // O que acabou de acontecer (salvou, pagou, excluiu), com "Desfazer" quando dá
-    var recado by remember { mutableStateOf<Recado?>(null) }
+    alerta?.let { a -> PopupEvitavel(a, oculto, verDetalhes = { alerta = null; abrirSub(Sub.EVITAVEIS) }) { alerta = null } }
 
     val mudarMes: (YearMonth) -> Unit = { mesTexto = it.toString() }
-    val abrirLancamento: (Lancamento) -> Unit = { formId = it.id; formTipo = it.tipo }
-    val novo: (Tipo) -> Unit = { formId = null; formTipo = it; menuAberto = false }
+    // Abrir outra coisa encerra o "Desfazer" anterior: ele não pode passar por cima do que vier depois
+    val abrirLancamento: (Lancamento) -> Unit = { recado = null; formId = it.id; formTipo = it.tipo }
+    val novo: (Tipo) -> Unit = { recado = null; formId = null; formTipo = it; menuAberto = false }
     val trocarOculto = { oculto = !oculto; Preferencias.salvarOculto(ctx, oculto) }
 
     // Formulário por cima de tudo
@@ -233,6 +233,8 @@ fun App(tutorial: Boolean = false, fimTutorial: () -> Unit = {}) {
                 // O que acabou de ser lançado tem de aparecer: vai para o mês dele, sem filtro
                 mesTexto = YearMonth.from(l.data).toString()
                 memoria.removeState(Aba.Lancamentos.name)
+            } else {
+                recado = Recado(Recado.aoEditar(existente, l))
             }
             val aviso = Calculos.broncaPara(repo.dados, l)
             val m = YearMonth.from(l.data)

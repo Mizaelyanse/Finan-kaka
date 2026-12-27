@@ -124,7 +124,7 @@ private fun EditarComparacao(c: Comparacao?, fechar: () -> Unit, excluir: (Compa
     var nome by remember { mutableStateOf(c?.nome ?: "") }
     var valor by remember { mutableLongStateOf(c?.valor ?: 0L) }
     AlertDialog(
-        onDismissRequest = fechar,
+        onDismissRequest = fechar, properties = DialogoDeCadastro,
         containerColor = Cores.CartaoAlto,
         title = { Text("Com esse dinheiro dava pra...", fontWeight = FontWeight.Bold, fontSize = 20.sp) },
         text = {
@@ -141,7 +141,7 @@ private fun EditarComparacao(c: Comparacao?, fechar: () -> Unit, excluir: (Compa
 
 /** A Alice comenta quando o evitável, somado, já pagava alguma coisa grande. */
 @Composable
-fun PopupEvitavel(a: Evitavel.Alerta, verDetalhes: () -> Unit, fechar: () -> Unit) {
+fun PopupEvitavel(a: Evitavel.Alerta, oculto: Boolean = false, verDetalhes: () -> Unit, fechar: () -> Unit) {
     Dialog(onDismissRequest = fechar) {
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Cores.CartaoAlto).padding(24.dp),
@@ -152,7 +152,7 @@ fun PopupEvitavel(a: Evitavel.Alerta, verDetalhes: () -> Unit, fechar: () -> Uni
                 modifier = Modifier.size(120.dp).clip(CircleShape).border(3.dp, Cores.Destaque, CircleShape),
             )
             Spacer(Modifier.height(14.dp))
-            Text(Evitavel.frase(a), fontSize = 18.sp, textAlign = TextAlign.Center, color = Cores.Texto, fontWeight = FontWeight.SemiBold)
+            Text(Evitavel.frase(a, oculto), fontSize = 18.sp, textAlign = TextAlign.Center, color = Cores.Texto, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(20.dp))
             BotaoPrincipal("Nem me fala...", tocar = fechar)
             Spacer(Modifier.height(4.dp))

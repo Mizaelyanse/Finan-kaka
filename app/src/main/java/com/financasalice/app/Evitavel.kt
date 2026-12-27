@@ -114,8 +114,8 @@ object Evitavel {
         return Alerta(g, total, c)
     }
 
-    fun frase(a: Alerta): String {
-        val v = Formato.moeda(a.total)
+    fun frase(a: Alerta, oculto: Boolean = false): String {
+        val v = Formato.moeda(a.total, oculto)
         return when (a.grupo) {
             GrupoEvitavel.FAST_FOOD -> "$v com ${a.grupo.com} nos últimos 3 meses. Tem noção que dava pra ${a.comparacao.nome}?"
             GrupoEvitavel.CORRIDAS -> "$v em ${a.grupo.com} em 3 meses. A pé era de graça! Dava pra ${a.comparacao.nome}."

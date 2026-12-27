@@ -214,7 +214,7 @@ internal fun CamposConta(
     banco: String, trocarBanco: () -> Unit, nome: String, mudarNome: (String) -> Unit,
     saldo: Centavos, mudarSaldo: (Centavos) -> Unit, negativo: Boolean, mudarNegativo: (Boolean) -> Unit, emUso: Boolean = false, fim: @Composable () -> Unit = {},
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         CampoClicavel("Banco", Bancos.porId(banco)?.nome ?: "Outro", icone = { IconeBanco(banco, 32) }, tocar = trocarBanco)
         Campo("Nome da conta", nome, mudarNome)
         CampoValor(if (emUso) "Saldo de hoje" else "Saldo inicial", kotlin.math.abs(saldo), mudarSaldo)
@@ -241,7 +241,7 @@ fun EditarConta(conta: Conta?, fechar: () -> Unit, saldoHoje: Centavos? = null, 
         return
     }
     AlertDialog(
-        onDismissRequest = fechar,
+        onDismissRequest = fechar, properties = DialogoDeCadastro,
         containerColor = Cores.CartaoAlto,
         title = { Text(if (conta == null) "Nova conta" else "Editar conta", fontWeight = FontWeight.Bold) },
         text = {
@@ -250,7 +250,7 @@ fun EditarConta(conta: Conta?, fechar: () -> Unit, saldoHoje: Centavos? = null, 
             }
         },
         confirmButton = {
-            TextButton(enabled = nome.isNotBlank(), onClick = {
+            TextButton(enabled = nome.isNotBlank(), onClick = umaVez {
                 val v = kotlin.math.abs(saldo) * if (negativo) -1 else 1
                 salvar((conta ?: Conta(0, "")).copy(nome = nome.trim(), saldoInicial = if (conta != null && saldoHoje != null) conta.saldoInicial + v - saldoHoje else v, banco = banco))
             }) { Text("Salvar") }
@@ -308,11 +308,11 @@ private fun EditarCartao(cartao: Cartao?, fechar: () -> Unit, excluir: (Cartao) 
     var fecha by rememberSaveable { mutableIntStateOf(cartao?.diaFechamento ?: 1) }
     var vence by rememberSaveable { mutableIntStateOf(cartao?.diaVencimento ?: 10) }
     AlertDialog(
-        onDismissRequest = fechar,
+        onDismissRequest = fechar, properties = DialogoDeCadastro,
         containerColor = Cores.CartaoAlto,
         title = { Text(if (cartao == null) "Novo cartão" else "Editar cartão", fontWeight = FontWeight.Bold) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Campo("Nome (ex.: Nubank)", nome, { nome = it })
                 CampoValor("Limite", limite, { limite = it })
                 Seletor("Dia do fechamento", (1..31).toList(), fecha, { "Dia $it" }, { fecha = it })
@@ -322,7 +322,7 @@ private fun EditarCartao(cartao: Cartao?, fechar: () -> Unit, excluir: (Cartao) 
             }
         },
         confirmButton = {
-            TextButton(enabled = nome.isNotBlank(), onClick = {
+            TextButton(enabled = nome.isNotBlank(), onClick = umaVez {
                 salvar((cartao ?: Cartao(0, "", 0, 1, 10)).copy(nome = nome.trim(), limite = limite, diaFechamento = fecha, diaVencimento = vence))
             }) { Text("Salvar") }
         },
@@ -374,11 +374,11 @@ fun TelaFatura(repo: Repositorio, cartao: Cartao, mes: YearMonth, oculto: Boolea
         var contaId by remember { mutableStateOf(Calculos.contaProvavel(d, Tipo.PAGAMENTO_FATURA)) }
         var data by remember { mutableStateOf(Relogio.hoje) }
         AlertDialog(
-            onDismissRequest = { pagar = false },
+            onDismissRequest = { pagar = false }, properties = DialogoDeCadastro,
             containerColor = Cores.CartaoAlto,
             title = { Text("Pagar fatura", fontWeight = FontWeight.Bold) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     CampoValor("Valor pago", valor, { valor = it })
                     Seletor("Pago com a conta", contas, d.conta(contaId), { it.nome }, { contaId = it.id }, icone = { IconeBanco(it.banco, 26) })
                     CampoData("Data do pagamento", data, { data = it })
@@ -386,7 +386,7 @@ fun TelaFatura(repo: Repositorio, cartao: Cartao, mes: YearMonth, oculto: Boolea
                 }
             },
             confirmButton = {
-                TextButton(enabled = valor > 0 && contaId != null, onClick = {
+                TextButton(enabled = valor > 0 && contaId != null, onClick = umaVez {
                     repo.pagarFatura(cartao, mes, valor, contaId!!, data); pagar = false
                 }) { Text("Pagar") }
             },
@@ -438,11 +438,11 @@ private fun EditarCategoria(cat: Categoria?, despesa: Boolean, fechar: () -> Uni
     var nome by rememberSaveable { mutableStateOf(cat?.nome ?: "") }
     var cor by rememberSaveable { mutableLongStateOf(cat?.cor ?: CoresCategoria.paleta.first()) }
     AlertDialog(
-        onDismissRequest = fechar,
+        onDismissRequest = fechar, properties = DialogoDeCadastro,
         containerColor = Cores.CartaoAlto,
         title = { Text(if (cat == null) "Nova categoria" else "Editar categoria", fontWeight = FontWeight.Bold) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Campo("Nome", nome, { nome = it })
                 Text("Cor", color = Cores.TextoSuave, fontSize = 13.sp)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -457,7 +457,7 @@ private fun EditarCategoria(cat: Categoria?, despesa: Boolean, fechar: () -> Uni
             }
         },
         confirmButton = {
-            TextButton(enabled = nome.isNotBlank(), onClick = { salvar(Categoria(cat?.id ?: 0, nome.trim(), despesa, cor)) }) { Text("Salvar") }
+            TextButton(enabled = nome.isNotBlank(), onClick = umaVez { salvar(Categoria(cat?.id ?: 0, nome.trim(), despesa, cor)) }) { Text("Salvar") }
         },
         dismissButton = { TextButton(onClick = fechar) { Text("Cancelar") } },
     )
@@ -512,7 +512,7 @@ private fun EditarFixa(d: Dados, f: ContaFixa?, fechar: () -> Unit, excluir: (Co
     var contaId by rememberSaveable { mutableStateOf(f?.contaId ?: d.contas.firstOrNull { !it.arquivada }?.id) }
     var ativa by rememberSaveable { mutableStateOf(f?.ativa ?: true) }
     AlertDialog(
-        onDismissRequest = fechar,
+        onDismissRequest = fechar, properties = DialogoDeCadastro,
         containerColor = Cores.CartaoAlto,
         title = { Text(if (f == null) "Nova conta fixa" else "Editar conta fixa", fontWeight = FontWeight.Bold) },
         text = {
@@ -529,7 +529,7 @@ private fun EditarFixa(d: Dados, f: ContaFixa?, fechar: () -> Unit, excluir: (Co
             }
         },
         confirmButton = {
-            TextButton(enabled = descricao.isNotBlank() && valor > 0, onClick = {
+            TextButton(enabled = descricao.isNotBlank() && valor > 0, onClick = umaVez {
                 salvar(
                     (f ?: ContaFixa(0, "", 0, 1, despesa, null, null, YearMonth.from(Relogio.hoje))).copy(
                         descricao = descricao.trim(), valor = valor, dia = dia, despesa = despesa,

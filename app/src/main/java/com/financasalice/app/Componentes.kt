@@ -1,5 +1,6 @@
 package com.financasalice.app
 
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -251,6 +252,16 @@ fun <T> Seletor(rotulo: String, opcoes: List<T>, escolhido: T?, nome: (T) -> Str
             }
         }
     }
+}
+
+/** Diálogo onde se digita: tocar fora sem querer não joga fora o que foi preenchido. */
+val DialogoDeCadastro = DialogProperties(dismissOnClickOutside = false)
+
+/** Dois toques rápidos no botão valem um só (não salva nem paga duas vezes). */
+@Composable
+fun umaVez(fazer: () -> Unit): () -> Unit {
+    val feito = remember { booleanArrayOf(false) }
+    return { if (!feito[0]) { feito[0] = true; fazer() } }
 }
 
 /** Parece um campo de texto, mas abre algo ao tocar (data, lista). */

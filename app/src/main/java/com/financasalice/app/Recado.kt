@@ -18,11 +18,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import java.time.LocalDate
+import java.time.YearMonth
 
 /** Aviso curto depois de salvar, pagar ou excluir: diz o que aconteceu com o dinheiro e, se der, desfaz. */
 class Recado(val texto: String, val desfazer: (() -> Unit)? = null) {
     companion object {
         const val TEMPO_MS = 7_000L
+
+        /** Mudou de mês: diz para onde foi, senão parece que sumiu. */
+        fun aoEditar(antes: Lancamento, l: Lancamento): String {
+            val m = YearMonth.from(l.data)
+            return if (m == YearMonth.from(antes.data)) "Alterações salvas." else "Salvo. Este lançamento agora está em ${Formato.mes(m).lowercase()}."
+        }
 
         /** O que um lançamento novo fez (ou ainda não fez) com o saldo. */
         fun aoSalvar(d: Dados, l: Lancamento, hoje: LocalDate, oculto: Boolean): String {

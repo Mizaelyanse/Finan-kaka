@@ -95,7 +95,8 @@ fun TelaGraficos(repo: Repositorio, mes: YearMonth, mudarMes: (YearMonth) -> Uni
 fun TelaCalendario(repo: Repositorio, mes: YearMonth, mudarMes: (YearMonth) -> Unit, oculto: Boolean, voltar: () -> Unit, abrir: (Lancamento) -> Unit) {
     val d = repo.dados
     val hoje = Relogio.hoje
-    var selecionado by remember(mes) { mutableStateOf(if (YearMonth.from(hoje) == mes) hoje else mes.atDay(1)) }
+    var diaTexto by rememberSaveable(mes.toString()) { mutableStateOf((if (YearMonth.from(hoje) == mes) hoje else mes.atDay(1)).toString()) }
+    val selecionado = LocalDate.parse(diaTexto)
     val doMes = d.lancamentos.filter { Calculos.doMes(it, mes) }.groupBy { it.data }
 
     Column(Modifier.fillMaxSize().background(Cores.Fundo)) {
@@ -115,7 +116,7 @@ fun TelaCalendario(repo: Repositorio, mes: YearMonth, mudarMes: (YearMonth) -> U
                     Row(Modifier.fillMaxWidth()) {
                         semana.forEach { dia ->
                             Box(Modifier.weight(1f).aspectRatio(1f).padding(2.dp)) {
-                                if (dia != null) DiaCalendario(dia, doMes[dia].orEmpty(), dia == selecionado, dia == hoje) { selecionado = dia }
+                                if (dia != null) DiaCalendario(dia, doMes[dia].orEmpty(), dia == selecionado, dia == hoje) { diaTexto = dia.toString() }
                             }
                         }
                         repeat(7 - semana.size) { Spacer(Modifier.weight(1f)) }

@@ -89,12 +89,12 @@ fun TelaMetas(repo: Repositorio, oculto: Boolean, voltar: () -> Unit) {
     movendo?.let { (m, guardar) ->
         var v by remember { mutableLongStateOf(0L) }
         AlertDialog(
-            onDismissRequest = { movendo = null },
+            onDismissRequest = { movendo = null }, properties = DialogoDeCadastro,
             containerColor = Cores.CartaoAlto,
             title = { Text(if (guardar) "Guardar em ${m.nome}" else "Retirar de ${m.nome}", fontWeight = FontWeight.Bold) },
             text = { CampoValor("Valor", v, { v = it }) },
             confirmButton = {
-                TextButton(onClick = {
+                TextButton(onClick = umaVez {
                     val novo = if (guardar) m.guardado + v else (m.guardado - v).coerceAtLeast(0)
                     repo.salvarMeta(m.copy(guardado = novo)); movendo = null
                 }) { Text(if (guardar) "Guardar" else "Retirar") }
@@ -113,11 +113,11 @@ private fun EditarMeta(meta: Meta?, fechar: () -> Unit, excluir: (Meta) -> Unit,
     var prazo by rememberSaveable { mutableStateOf((meta?.prazo ?: Relogio.hoje.plusMonths(6)).toString()) }
     var confirmar by remember { mutableStateOf(false) }
     AlertDialog(
-        onDismissRequest = fechar,
+        onDismissRequest = fechar, properties = DialogoDeCadastro,
         containerColor = Cores.CartaoAlto,
         title = { Text(if (meta == null) "Nova meta" else "Editar meta", fontWeight = FontWeight.Bold) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Campo("Nome (ex.: Viagem)", nome, { nome = it })
                 CampoValor("Quanto quer juntar", alvo, { alvo = it })
                 CampoValor("Já guardado", guardado, { guardado = it })
@@ -127,7 +127,7 @@ private fun EditarMeta(meta: Meta?, fechar: () -> Unit, excluir: (Meta) -> Unit,
             }
         },
         confirmButton = {
-            TextButton(enabled = nome.isNotBlank() && alvo > 0, onClick = {
+            TextButton(enabled = nome.isNotBlank() && alvo > 0, onClick = umaVez {
                 salvar(Meta(meta?.id ?: 0, nome.trim(), alvo, guardado, if (comPrazo) LocalDate.parse(prazo) else null))
             }) { Text("Salvar") }
         },
