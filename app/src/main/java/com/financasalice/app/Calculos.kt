@@ -125,6 +125,34 @@ object Calculos {
         return d.copy(lancamentos = d.lancamentos.map { l -> certo(l).let { if (it == l.pagoEm) l else l.copy(pagoEm = it) } })
     }
 
+    /**
+     * Conta fixa ou lançamento que aponta para uma conta que não existe (ou, se ainda não foi pago, arquivada)
+     * nunca mexeria no saldo: passa para a primeira conta em uso.
+     */
+    fun acertarContas(d: Dados): Dados {
+        val outra = d.contas.firstOrNull { !it.arquivada }?.id ?: return d
+        val existem = d.contas.map { it.id }.toSet()
+        val emUso = d.contas.filter { !it.arquivada }.map { it.id }.toSet()
+        fun perdido(l: Lancamento) = when (l.tipo) {
+            Tipo.RECEITA, Tipo.DESPESA -> l.contaId !in (if (l.pago) existem else emUso)
+            Tipo.PAGAMENTO_FATURA -> l.contaId !in existem
+            else -> false
+        }
+        if (d.fixas.all { it.contaId in emUso } && d.lancamentos.none(::perdido)) return d
+        return d.copy(
+            fixas = d.fixas.map { if (it.contaId in emUso) it else it.copy(contaId = outra) },
+            lancamentos = d.lancamentos.map { if (perdido(it)) it.copy(contaId = outra) else it },
+        )
+    }
+
+    /** Conta mais provável para um lançamento novo: a do último do mesmo tipo (senão, a do último que usou conta). */
+    fun contaProvavel(d: Dados, tipo: Tipo): Long? {
+        val emUso = d.contas.filter { !it.arquivada }.map { it.id }.toSet()
+        val usados = d.lancamentos.filter { it.contaId in emUso && it.fixaId == null }
+        return (usados.filter { it.tipo == tipo }.maxByOrNull { it.id } ?: usados.maxByOrNull { it.id })?.contaId
+            ?: d.contas.firstOrNull { !it.arquivada }?.id
+    }
+
     /** Quem recebe as contas fixas e as contas a pagar de uma conta que vai ser excluída ou arquivada. */
     fun contaSubstituta(d: Dados, c: Conta): Conta? = d.contas.firstOrNull { !it.arquivada && it.id != c.id }
 

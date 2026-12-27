@@ -17,12 +17,28 @@ import java.net.URL
  */
 object Atualizacao {
     private const val ULTIMA = "https://api.github.com/repos/Mizaelyanse/Finan-kaka/releases/latest"
+    private const val PAGINA = "https://github.com/Mizaelyanse/Finan-kaka/releases"
 
     class Nova(val codigo: Int, val titulo: String, val novidades: String, val url: String)
 
     /** A versão publicada, se for mais nova que a instalada. Rede: chamar fora da tela. */
+    fun verificar(instalada: Int): Nova? =
+        runCatching { pelaApi(instalada) }.getOrElse { runCatching { pelaPagina(instalada) }.getOrNull() }
 
-    fun verificar(instalada: Int): Nova? = runCatching {
+    /**
+     * A API recusa quando muita gente usa o mesmo endereço de internet (comum no 4G/5G). A página de
+     * versões não tem esse limite: ela aponta para a mais nova.
+     */
+    private fun pelaPagina(instalada: Int): Nova? {
+        val c = (URL("$PAGINA/latest").openConnection() as HttpURLConnection).apply { connectTimeout = 10_000; readTimeout = 15_000; instanceFollowRedirects = false }
+        val codigo = try { versaoNoEndereco(c.getHeaderField("Location")) } finally { c.disconnect() }
+        if (codigo == null || codigo <= instalada) return null
+        return Nova(codigo, "Versão $codigo", "", "$PAGINA/download/v$codigo/financas-digital.apk")
+    }
+
+    internal fun versaoNoEndereco(endereco: String?): Int? = endereco?.substringAfterLast("/tag/v", "")?.toIntOrNull()
+
+    private fun pelaApi(instalada: Int): Nova? {
         val c = (URL(ULTIMA).openConnection() as HttpURLConnection).apply {
             connectTimeout = 10_000; readTimeout = 15_000
             setRequestProperty("Accept", "application/vnd.github+json")
@@ -33,8 +49,8 @@ object Atualizacao {
         val assets = o.getJSONArray("assets")
         val apk = (0 until assets.length()).map { assets.getJSONObject(it) }.firstOrNull { it.getString("name").endsWith(".apk") }
             ?: return null
-        Nova(codigo, o.optString("name", "Versão $codigo"), resumo(o.optString("body")), apk.getString("browser_download_url"))
-    }.getOrNull()
+        return Nova(codigo, o.optString("name", "Versão $codigo"), resumo(o.optString("body")), apk.getString("browser_download_url"))
+    }
 
     /** Só as primeiras linhas do que mudou (o pop-up não é lugar para texto longo). */
     private fun resumo(t: String) = t.lines().map { it.trim() }.filter { it.isNotEmpty() }.take(8).joinToString("\n")

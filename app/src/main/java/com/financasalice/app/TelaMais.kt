@@ -189,7 +189,7 @@ fun TelaContas(repo: Repositorio, oculto: Boolean, voltar: () -> Unit) {
         BotaoSecundario("+ Nova conta") { nova = true }
     }
     if (nova || editando != null) {
-        EditarConta(editando, { nova = false; editando = null }, excluir = { excluir = it; editando = null }) { repo.salvarConta(it); nova = false; editando = null }
+        EditarConta(editando?.let { c -> d.conta(c.id) ?: c }, { nova = false; editando = null }, saldoHoje = editando?.let { Calculos.saldoConta(d, it, hoje) }, excluir = { excluir = it; editando = null }) { repo.salvarConta(it); nova = false; editando = null }
     }
     excluir?.let { c ->
         val usada = Calculos.temHistorico(d, c)
@@ -212,23 +212,23 @@ fun TelaContas(repo: Repositorio, oculto: Boolean, voltar: () -> Unit) {
 @Composable
 internal fun CamposConta(
     banco: String, trocarBanco: () -> Unit, nome: String, mudarNome: (String) -> Unit,
-    saldo: Centavos, mudarSaldo: (Centavos) -> Unit, negativo: Boolean, mudarNegativo: (Boolean) -> Unit, fim: @Composable () -> Unit = {},
+    saldo: Centavos, mudarSaldo: (Centavos) -> Unit, negativo: Boolean, mudarNegativo: (Boolean) -> Unit, emUso: Boolean = false, fim: @Composable () -> Unit = {},
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         CampoClicavel("Banco", Bancos.porId(banco)?.nome ?: "Outro", icone = { IconeBanco(banco, 32) }, tocar = trocarBanco)
         Campo("Nome da conta", nome, mudarNome)
-        CampoValor("Saldo inicial", kotlin.math.abs(saldo), mudarSaldo)
+        CampoValor(if (emUso) "Saldo de hoje" else "Saldo inicial", kotlin.math.abs(saldo), mudarSaldo)
         Interruptor("Saldo negativo", negativo, mudar = mudarNegativo)
-        Text("Saldo que a conta tinha antes de começar a usar o app.", color = Cores.TextoSuave, fontSize = 12.sp)
+        Text(if (emUso) "Diferente do banco? Digite quanto tem lá agora. Seus lançamentos não mudam." else "Quanto a conta tem agora, antes do primeiro lançamento.", color = Cores.TextoSuave, fontSize = 12.sp)
         fim()
     }
 }
 
 @Composable
-fun EditarConta(conta: Conta?, fechar: () -> Unit, excluir: ((Conta) -> Unit)? = null, salvar: (Conta) -> Unit) {
+fun EditarConta(conta: Conta?, fechar: () -> Unit, saldoHoje: Centavos? = null, excluir: ((Conta) -> Unit)? = null, salvar: (Conta) -> Unit) {
     var nome by rememberSaveable { mutableStateOf(conta?.nome ?: "") }
-    var saldo by rememberSaveable { mutableLongStateOf(conta?.saldoInicial ?: 0L) }
-    var negativo by rememberSaveable { mutableStateOf((conta?.saldoInicial ?: 0L) < 0) }
+    var saldo by rememberSaveable { mutableLongStateOf(saldoHoje ?: conta?.saldoInicial ?: 0L) }
+    var negativo by rememberSaveable { mutableStateOf(saldo < 0) }
     var banco by rememberSaveable { mutableStateOf(conta?.banco ?: Bancos.OUTRO) }
     // Conta nova começa pela lista de bancos
     var escolhendo by rememberSaveable { mutableStateOf(conta == null) }
@@ -245,14 +245,14 @@ fun EditarConta(conta: Conta?, fechar: () -> Unit, excluir: ((Conta) -> Unit)? =
         containerColor = Cores.CartaoAlto,
         title = { Text(if (conta == null) "Nova conta" else "Editar conta", fontWeight = FontWeight.Bold) },
         text = {
-            CamposConta(banco, { escolhendo = true }, nome, { nome = it }, saldo, { saldo = it }, negativo, { negativo = it }) {
+            CamposConta(banco, { escolhendo = true }, nome, { nome = it }, saldo, { saldo = it }, negativo, { negativo = it }, emUso = saldoHoje != null) {
                 if (conta != null && excluir != null) TextButton(onClick = { excluir(conta) }) { Text("Excluir conta", color = Cores.Despesa) }
             }
         },
         confirmButton = {
             TextButton(enabled = nome.isNotBlank(), onClick = {
                 val v = kotlin.math.abs(saldo) * if (negativo) -1 else 1
-                salvar((conta ?: Conta(0, "")).copy(nome = nome.trim(), saldoInicial = v, banco = banco))
+                salvar((conta ?: Conta(0, "")).copy(nome = nome.trim(), saldoInicial = if (conta != null && saldoHoje != null) conta.saldoInicial + v - saldoHoje else v, banco = banco))
             }) { Text("Salvar") }
         },
         dismissButton = { TextButton(onClick = fechar) { Text("Cancelar") } },
@@ -371,7 +371,7 @@ fun TelaFatura(repo: Repositorio, cartao: Cartao, mes: YearMonth, oculto: Boolea
     if (pagar) {
         val contas = d.contas.filter { !it.arquivada }
         var valor by remember { mutableLongStateOf(falta) }
-        var contaId by remember { mutableStateOf(contas.firstOrNull()?.id) }
+        var contaId by remember { mutableStateOf(Calculos.contaProvavel(d, Tipo.PAGAMENTO_FATURA)) }
         var data by remember { mutableStateOf(Relogio.hoje) }
         AlertDialog(
             onDismissRequest = { pagar = false },
@@ -574,6 +574,8 @@ fun TelaBackup(repo: Repositorio, voltar: () -> Unit) {
     }
     var confirmarVolta by remember { mutableStateOf(false) }
     val guardadoEm = repo.guardadoEm()
+    val copias = remember(repo.dados) { repo.copias() }
+    var confirmarCopia by remember { mutableStateOf<LocalDate?>(null) }
     val naoAbriu = repo.ilegivel() != null
     val abrirBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) confirmarImportar = uri }
 
@@ -602,6 +604,11 @@ fun TelaBackup(repo: Repositorio, voltar: () -> Unit) {
             Text("Os dados que estavam aqui antes de restaurar (em ${Formato.data(guardadoEm)}) estão guardados.", color = Cores.TextoSuave, fontSize = 13.sp)
             Spacer(Modifier.height(14.dp))
             BotaoSecundario("Voltar aos dados de antes") { confirmarVolta = true }
+        }
+        if (copias.isNotEmpty()) Bloco(titulo = "Cópias automáticas") {
+            Text("O app guarda sozinho como tudo estava no começo de cada dia de uso. Sumiu alguma coisa? Volte para um dia antes.", color = Cores.TextoSuave, fontSize = 13.sp)
+            Spacer(Modifier.height(6.dp))
+            copias.forEach { dia -> ItemLista(Formato.diaPorExtenso(dia).replaceFirstChar { it.uppercase() }, "Começo do dia · toque para voltar") { confirmarCopia = dia } }
         }
         Bloco(titulo = "Planilha") {
             Text("Todos os lançamentos num arquivo CSV, que abre no Excel ou no Google Planilhas.", color = Cores.TextoSuave, fontSize = 13.sp)
@@ -634,6 +641,17 @@ fun TelaBackup(repo: Repositorio, voltar: () -> Unit) {
                 }.getOrElse { "Não foi possível restaurar: ${it.message ?: "arquivo inválido"}" }
             },
             cancelar = { confirmarImportar = null },
+        )
+    }
+    confirmarCopia?.let { dia ->
+        Confirmar(
+            "Voltar ao começo de ${Formato.data(dia)}",
+            "O que foi lançado ou mudado desde então sai do app. Os dados de agora ficam guardados, e dá para desfazer aqui mesmo.", "Voltar",
+            confirmar = {
+                confirmarCopia = null
+                aviso = runCatching { repo.voltarACopia(dia); "Pronto, tudo como estava no começo de ${Formato.data(dia)}." }.getOrElse { "Não foi possível voltar: ${it.message}" }
+            },
+            cancelar = { confirmarCopia = null },
         )
     }
     if (confirmarVolta) {

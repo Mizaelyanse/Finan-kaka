@@ -24,7 +24,8 @@ Faltam (mandar a imagem e dizer qual é qual):
 Os erros foram corrigidos na versão seguinte. Ficaram para depois, na ordem que for escolhida:
 - [ ] Conta fixa no cartão de crédito (streaming, academia): hoje só dá em conta.
 - [ ] Notificação de vencimento, mesmo com o app fechado.
-- [ ] Botão "Receber" para receitas pendentes e "Desfazer" depois de tocar em Pagar.
+- [x] (feito) "Desfazer" depois de tocar em Pagar e ao excluir.
+- [ ] Botão "Receber" para receitas pendentes.
 - [ ] Metas: guardar dinheiro tirar do saldo disponível.
 - [ ] Juntar os dois limites (o do Planejamento e o do gatinho).
 - [ ] Bloqueio por digital ou senha.

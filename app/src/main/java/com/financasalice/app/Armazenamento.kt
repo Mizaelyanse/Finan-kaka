@@ -26,6 +26,10 @@ interface Armazenamento {
     fun guardado(): String? = null
     fun guardadoEm(): LocalDate? = null
 
+    /** Cópias automáticas: como os dados estavam no começo de cada dia de uso. */
+    fun copias(): List<LocalDate> = emptyList()
+    fun copia(dia: LocalDate): String? = null
+
     /** Apaga as cópias de segurança (usado no "Apagar tudo"). */
     fun apagarCopias() {}
 }
@@ -34,7 +38,7 @@ interface Armazenamento {
  * Arquivo interno do app (só o app lê). Grava num temporário e só depois troca, para nunca corromper;
  * o anterior vira a cópia.
  */
-class ArmazenamentoArquivo(private val pasta: File) : Armazenamento {
+class ArmazenamentoArquivo(private val pasta: File, private val hoje: () -> LocalDate = { LocalDate.now() }) : Armazenamento {
     private val arquivo get() = File(pasta, "dados.json")
     private val copia get() = File(pasta, "dados.anterior.json")
     private val temporario get() = File(pasta, "dados.tmp")
@@ -63,9 +67,26 @@ class ArmazenamentoArquivo(private val pasta: File) : Armazenamento {
     @Synchronized
     override fun gravar(texto: String) {
         escrever(temporario, texto)
+        guardarCopiaDoDia()
         if (arquivo.exists()) arquivo.renameTo(copia)
         if (!temporario.renameTo(arquivo)) throw IOException("Não foi possível trocar o arquivo de dados")
     }
+
+    /** Primeira mudança do dia: guarda como estava antes dela. Falhar aqui não impede de salvar. */
+    private fun guardarCopiaDoDia() {
+        val doDia = arquivoDoDia(hoje())
+        if (doDia.exists() || !arquivo.exists()) return
+        runCatching {
+            val novo = File(pasta, "dados.dia.tmp")
+            escrever(novo, arquivo.readText())
+            novo.renameTo(doDia)
+            copias().drop(MAXIMO_DE_COPIAS).forEach { arquivoDoDia(it).delete() }
+        }
+    }
+    private fun arquivoDoDia(dia: LocalDate) = File(pasta, "$DIA$dia.json")
+    override fun copias() = pasta.list().orEmpty().filter { it.startsWith(DIA) && it.endsWith(".json") }
+        .mapNotNull { n -> runCatching { LocalDate.parse(n.removePrefix(DIA).removeSuffix(".json")) }.getOrNull() }.sortedDescending()
+    override fun copia(dia: LocalDate) = arquivoDoDia(dia).takeIf { it.exists() }?.let(::lido)
 
     /** Só termina quando está mesmo no disco. Falhou: não deixa arquivo pela metade. */
     private fun escrever(f: File, texto: String) = try {
@@ -90,9 +111,13 @@ class ArmazenamentoArquivo(private val pasta: File) : Armazenamento {
     override fun guardadoEm(): LocalDate? =
         antes.takeIf { it.exists() }?.let { Instant.ofEpochMilli(it.lastModified()).atZone(ZoneId.systemDefault()).toLocalDate() }
 
-    override fun apagarCopias() { copia.delete(); antes.delete(); descartarIlegiveis() }
+    override fun apagarCopias() { copia.delete(); antes.delete(); copias().forEach { arquivoDoDia(it).delete() }; descartarIlegiveis() }
 
-    private companion object { const val ILEGIVEL = "ilegivel-" }
+    private companion object {
+        const val ILEGIVEL = "ilegivel-"
+        const val DIA = "copia-"
+        const val MAXIMO_DE_COPIAS = 10
+    }
 }
 
 class ArmazenamentoMemoria(var texto: String? = null) : Armazenamento {

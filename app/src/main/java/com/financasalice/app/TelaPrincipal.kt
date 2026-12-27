@@ -72,6 +72,7 @@ fun TelaPrincipal(
     verTodos: () -> Unit,
     novaConta: () -> Unit,
     mostrarAlice: Boolean = true,
+    pagar: (Lancamento) -> Unit = { repo.marcarPago(it, true) },
 ) {
     val d = repo.dados
     val hoje = Relogio.hoje
@@ -174,7 +175,7 @@ fun TelaPrincipal(
                         LinhaPendente("Fatura ${Formato.mesCurto(f.mes)} · ${f.cartao.nome}", f.vencimento, f.falta, hoje, oculto, ver, ver)
                     }
                     aPagar.take(6).forEach { l ->
-                        LinhaPendente(l.descricao.ifBlank { d.categoria(l.categoriaId)?.nome ?: "Despesa" }, l.data, l.valor, hoje, oculto, { abrir(l) }) { repo.marcarPago(l, true) }
+                        LinhaPendente(l.descricao.ifBlank { d.categoria(l.categoriaId)?.nome ?: "Despesa" }, l.data, l.valor, hoje, oculto, { abrir(l) }) { pagar(l) }
                     }
                     if (aPagar.size > 6) TextButton(onClick = verTodos) { Text("Ver todas (${aPagar.size})", color = Cores.TextoSuave) }
                 }

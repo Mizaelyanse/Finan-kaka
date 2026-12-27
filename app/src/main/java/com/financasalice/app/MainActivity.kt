@@ -215,6 +215,9 @@ fun App(tutorial: Boolean = false, fimTutorial: () -> Unit = {}) {
     var alerta by remember { mutableStateOf<Evitavel.Alerta?>(null) }
     alerta?.let { a -> PopupEvitavel(a, verDetalhes = { alerta = null; abrirSub(Sub.EVITAVEIS) }) { alerta = null } }
 
+    // O que acabou de acontecer (salvou, pagou, excluiu), com "Desfazer" quando dá
+    var recado by remember { mutableStateOf<Recado?>(null) }
+
     val mudarMes: (YearMonth) -> Unit = { mesTexto = it.toString() }
     val abrirLancamento: (Lancamento) -> Unit = { formId = it.id; formTipo = it.tipo }
     val novo: (Tipo) -> Unit = { formId = null; formTipo = it; menuAberto = false }
@@ -223,9 +226,14 @@ fun App(tutorial: Boolean = false, fimTutorial: () -> Unit = {}) {
     // Formulário por cima de tudo
     val ft = formTipo
     if (ft != null) {
-        BackHandler { formTipo = null; formId = null }
         val existente = formId?.let { id -> repo.dados.lancamentos.firstOrNull { it.id == id } }
-        FormLancamento(repo, ft, existente, mesPadrao = mes, salvo = { l ->
+        FormLancamento(repo, ft, existente, salvo = { l ->
+            if (existente == null) {
+                recado = Recado(Recado.aoSalvar(repo.dados, l, Relogio.hoje, oculto))
+                // O que acabou de ser lançado tem de aparecer: vai para o mês dele, sem filtro
+                mesTexto = YearMonth.from(l.data).toString()
+                memoria.removeState(Aba.Lancamentos.name)
+            }
             val aviso = Calculos.broncaPara(repo.dados, l)
             val m = YearMonth.from(l.data)
             val nivel = aviso?.let { Calculos.nivelBronca(Calculos.gastoNaCategoria(repo.dados, it.categoriaId, m), it.limite) } ?: 0
@@ -235,7 +243,7 @@ fun App(tutorial: Boolean = false, fimTutorial: () -> Unit = {}) {
             } else Evitavel.alertaPara(repo.dados, l)?.let { a -> // um pop-up por vez: a bronca tem prioridade
                 if (!Preferencias.jaAvisouEvitavel(ctx, a, m)) { Preferencias.marcarEvitavel(ctx, a, m); alerta = a }
             }
-        }) { formTipo = null; formId = null }
+        }, excluidos = { l -> recado = Recado(if (l.size == 1) "Lançamento excluído." else "${l.size} parcelas excluídas.") { repo.devolver(l) } }) { formTipo = null; formId = null }
         return
     }
 
@@ -243,7 +251,7 @@ fun App(tutorial: Boolean = false, fimTutorial: () -> Unit = {}) {
     if (s != null) {
         BackHandler { abrirSub(null) }
         val voltar = { abrirSub(null) }
-        memoria.SaveableStateProvider(s) { when {
+        Box(Modifier.fillMaxSize()) { memoria.SaveableStateProvider(s) { when {
             s == Sub.CONTAS -> TelaContas(repo, oculto, voltar)
             s == Sub.CARTOES -> TelaCartoes(repo, mes, oculto, voltar) { c, m -> abrirSub(Sub.fatura(c.id, m)) }
             s.startsWith("fatura:") -> {
@@ -264,6 +272,7 @@ fun App(tutorial: Boolean = false, fimTutorial: () -> Unit = {}) {
             s == Sub.CALENDARIO -> TelaCalendario(repo, mes, mudarMes, oculto, voltar, abrirLancamento)
             else -> abrirSub(null)
         } }
+        recado?.let { BarraRecado(it, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 14.dp)) { recado = null } } }
         return
     }
 
@@ -274,7 +283,10 @@ fun App(tutorial: Boolean = false, fimTutorial: () -> Unit = {}) {
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f)) {
                 memoria.SaveableStateProvider(aba.name) { when (aba) {
-                    Aba.Principal -> TelaPrincipal(repo, mes, mudarMes, oculto, trocarOculto, abrirLancamento, abrirSub, { irParaAba(Aba.Lancamentos) }, { novaConta = true }, mostrarAlice = !tutorial)
+                    Aba.Principal -> TelaPrincipal(repo, mes, mudarMes, oculto, trocarOculto, abrirLancamento, abrirSub, { irParaAba(Aba.Lancamentos) }, { novaConta = true }, mostrarAlice = !tutorial) { l ->
+                        repo.marcarPago(l, true)
+                        recado = Recado("Pago: ${Formato.moeda(l.valor, oculto)} saiu de ${repo.dados.conta(l.contaId)?.nome ?: "conta"}.") { repo.marcarPago(l, false) }
+                    }
                     Aba.Lancamentos -> TelaLancamentos(repo, mes, mudarMes, oculto, abrirLancamento)
                     Aba.Planejamento -> TelaPlanejamento(repo, mes, mudarMes, oculto, abrirSub)
                     Aba.Mais -> TelaMais(grupoMais, { grupoMais = it }, { Cores.escuro = it; Preferencias.salvarEscuro(ctx, it) }, abrirSub)
@@ -282,6 +294,7 @@ fun App(tutorial: Boolean = false, fimTutorial: () -> Unit = {}) {
             }
             BarraAbas(aba) { irParaAba(it); menuAberto = false }
         }
+        recado?.let { BarraRecado(it, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 104.dp)) { recado = null } }
         MenuMais(menuAberto, { menuAberto = it }, novo)
         // Primeira vez: a Alice ensina em 3 passos (a notificação dela só vem depois)
         if (tutorial) TutorialAlice(fimTutorial)

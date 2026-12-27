@@ -84,7 +84,7 @@ fun TelaLancamentos(repo: Repositorio, mes: YearMonth, mudarMes: (YearMonth) -> 
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)).background(Cores.Cartao).padding(horizontal = 18.dp, vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                PainelValor("Saldo atual", Formato.moeda(saldo, oculto), if (saldo < 0) Cores.Despesa else Cores.Receita, Modifier.weight(1f))
+                PainelValor(if (mes == atual) "Saldo atual" else "Saldo no fim do mês", Formato.moeda(saldo, oculto), if (saldo < 0) Cores.Despesa else Cores.Receita, Modifier.weight(1f))
                 Box(Modifier.width(1.dp).height(40.dp).background(Cores.Borda))
                 Spacer(Modifier.width(16.dp))
                 PainelValor("Balanço mensal", Formato.moeda(entradas - saidas, oculto), if (entradas - saidas < 0) Cores.Despesa else Cores.Receita, Modifier.weight(1f))

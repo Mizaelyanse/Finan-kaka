@@ -1,5 +1,6 @@
 package com.financasalice.app
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -50,10 +51,9 @@ private val tiposEscolha = listOf(Tipo.DESPESA, Tipo.RECEITA, Tipo.DESPESA_CARTA
 /** Criar ou editar receita, despesa, despesa no cartão, transferência ou pagamento de fatura. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun FormLancamento(repo: Repositorio, tipoInicial: Tipo, existente: Lancamento?, mesPadrao: YearMonth, salvo: (Lancamento) -> Unit = {}, fechar: () -> Unit) {
+fun FormLancamento(repo: Repositorio, tipoInicial: Tipo, existente: Lancamento?, salvo: (Lancamento) -> Unit = {}, excluidos: (List<Lancamento>) -> Unit = {}, fechar: () -> Unit) {
     val d = repo.dados
     val hoje = Relogio.hoje
-    val dataPadrao = if (mesPadrao == YearMonth.from(hoje)) hoje else mesPadrao.atDay(hoje.dayOfMonth.coerceAtMost(mesPadrao.lengthOfMonth()))
     val contasAtivas = d.contas.filter { !it.arquivada || it.id == existente?.contaId || it.id == existente?.contaDestinoId }
     val cartoesAtivos = d.cartoes.filter { !it.arquivado || it.id == existente?.cartaoId }
 
@@ -61,10 +61,10 @@ fun FormLancamento(repo: Repositorio, tipoInicial: Tipo, existente: Lancamento?,
     var valor by rememberSaveable { mutableLongStateOf(existente?.valor ?: 0L) }
     var descricao by rememberSaveable { mutableStateOf(existente?.descricao ?: "") }
     var categoriaId by rememberSaveable { mutableStateOf(existente?.categoriaId) }
-    var contaId by rememberSaveable { mutableStateOf(existente?.contaId ?: contasAtivas.firstOrNull()?.id) }
-    var destinoId by rememberSaveable { mutableStateOf(existente?.contaDestinoId ?: contasAtivas.getOrNull(1)?.id) }
+    var contaId by rememberSaveable { mutableStateOf(existente?.contaId ?: Calculos.contaProvavel(d, tipoInicial)) }
+    var destinoId by rememberSaveable { mutableStateOf(existente?.contaDestinoId ?: contasAtivas.firstOrNull { it.id != contaId }?.id) }
     var cartaoId by rememberSaveable { mutableStateOf(existente?.cartaoId ?: cartoesAtivos.firstOrNull()?.id) }
-    var dataTexto by rememberSaveable { mutableStateOf((existente?.data ?: dataPadrao).toString()) }
+    var dataTexto by rememberSaveable { mutableStateOf((existente?.data ?: hoje).toString()) }
     val data = LocalDate.parse(dataTexto)
     var pago by rememberSaveable { mutableStateOf(existente?.pago ?: !LocalDate.parse(dataTexto).isAfter(hoje)) }
     var parcelas by rememberSaveable { mutableIntStateOf(1) }
@@ -76,6 +76,12 @@ fun FormLancamento(repo: Repositorio, tipoInicial: Tipo, existente: Lancamento?,
         ?: existente?.takeIf { Evitavel.normalizar(it.descricao) == Evitavel.normalizar(descricao) }?.evitavel
         ?: Evitavel.palpite(descricao, d.lancamentos.filter { it.id != existente?.id }))
     var excluir by rememberSaveable { mutableStateOf(false) }
+    // Voltar com algo preenchido pergunta antes de jogar fora
+    val preenchido = listOf(valor, descricao.trim(), observacao.trim(), if (existente == null) null else listOf(categoriaId, contaId, destinoId, cartaoId, dataTexto, pago, evitavelManual)).toString()
+    val aoAbrir = rememberSaveable { preenchido }
+    var sair by rememberSaveable { mutableStateOf(false) }
+    val voltar = { if (preenchido == aoAbrir) fechar() else sair = true }
+    BackHandler(onBack = voltar)
     var erro by rememberSaveable { mutableStateOf<String?>(null) }
 
     val nomeTipo = when (tipo) {
@@ -122,7 +128,7 @@ fun FormLancamento(repo: Repositorio, tipoInicial: Tipo, existente: Lancamento?,
     }
 
     Column(Modifier.fillMaxSize().background(Cores.Fundo)) {
-        Topo(if (existente == null) "Nova $nomeTipo".replace("Nova pagamento", "Novo pagamento") else "Editar $nomeTipo", fechar) {
+        Topo(if (existente == null) "Nova $nomeTipo".replace("Nova pagamento", "Novo pagamento") else "Editar $nomeTipo", voltar) {
             if (existente != null) IconButton(onClick = { excluir = true }) { Icon(Icons.Filled.Delete, contentDescription = "Excluir", tint = Cores.Despesa) }
         }
         Column(
@@ -166,7 +172,7 @@ fun FormLancamento(repo: Repositorio, tipoInicial: Tipo, existente: Lancamento?,
                         Seletor("Cartão", cartoesAtivos, d.cartao(cartaoId), { it.nome }, { cartaoId = it.id })
                         d.cartao(cartaoId)?.let { c ->
                             val fatura = existente?.takeIf { it.data == data && it.cartaoId == c.id }?.faturaRef ?: Calculos.mesFatura(c, data)
-                            Text("Entra na fatura de ${Formato.mes(fatura, true).lowercase()}", color = Cores.TextoSuave, fontSize = 13.sp)
+                            Text("Entra na fatura de ${Formato.mes(fatura, true).lowercase()}. Só sai do saldo quando a fatura for paga.", color = Cores.TextoSuave, fontSize = 13.sp)
                         }
                     }
                 }
@@ -222,6 +228,12 @@ fun FormLancamento(repo: Repositorio, tipoInicial: Tipo, existente: Lancamento?,
         }
     }
 
+    fun apagar(todas: Boolean) {
+        val l = existente ?: return
+        val some = d.lancamentos.filter { it.id == l.id || (todas && l.grupo != null && it.grupo == l.grupo) }
+        repo.excluir(l, todas); excluidos(some); fechar()
+    }
+    if (sair) Confirmar("Sair sem salvar?", "O que você preencheu ainda não foi salvo e vai se perder.", "Sair", confirmar = { sair = false; fechar() }, cancelar = { sair = false })
     if (excluir && existente != null) {
         if (existente.parcelas > 1) {
             androidx.compose.material3.AlertDialog(
@@ -229,11 +241,11 @@ fun FormLancamento(repo: Repositorio, tipoInicial: Tipo, existente: Lancamento?,
                 containerColor = Cores.CartaoAlto,
                 title = { Text("Excluir parcela", fontWeight = FontWeight.Bold) },
                 text = { Text("Esta é a parcela ${existente.parcela} de ${existente.parcelas}. Excluir só ela ou a compra toda?") },
-                confirmButton = { androidx.compose.material3.TextButton(onClick = { repo.excluir(existente, true); fechar() }) { Text("Todas", color = Cores.Despesa) } },
-                dismissButton = { androidx.compose.material3.TextButton(onClick = { repo.excluir(existente); fechar() }) { Text("Só esta") } },
+                confirmButton = { androidx.compose.material3.TextButton(onClick = { apagar(true) }) { Text("Todas", color = Cores.Despesa) } },
+                dismissButton = { androidx.compose.material3.TextButton(onClick = { apagar(false) }) { Text("Só esta") } },
             )
         } else {
-            Confirmar("Excluir lançamento", "Excluir \"${existente.descricao.ifBlank { existente.tipo.rotulo }}\" de ${Formato.moeda(existente.valor)}?", confirmar = { repo.excluir(existente); fechar() }, cancelar = { excluir = false })
+            Confirmar("Excluir lançamento", "Excluir \"${existente.descricao.ifBlank { existente.tipo.rotulo }}\" de ${Formato.moeda(existente.valor)}?", confirmar = { apagar(false) }, cancelar = { excluir = false })
         }
     }
 }

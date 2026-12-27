@@ -27,14 +27,15 @@ class Repositorio(private val armazenamento: Armazenamento, private val hoje: ()
     }
 
     /** Dados gravados por versões anteriores ganham o que falta: a fatura de cada compra e o dia do pagamento adiantado. */
-    private fun atualizar(d: Dados): Dados = Calculos.acertarPagamentos(
+    private fun atualizar(d: Dados): Dados = acertar(
         d.cartoes.filter { c -> d.lancamentos.any { it.tipo == Tipo.DESPESA_CARTAO && it.cartaoId == c.id && it.faturaRef == null } }
             .fold(d) { x, c -> Calculos.organizarFaturas(x, c) },
-        hoje(),
     )
 
+    private fun acertar(d: Dados) = Calculos.acertarPagamentos(Calculos.acertarContas(d), hoje())
+
     private fun mudar(f: (Dados) -> Dados) {
-        dados = Calculos.acertarPagamentos(f(dados), hoje())
+        dados = acertar(f(dados))
         gravar()
     }
 
@@ -91,6 +92,12 @@ class Repositorio(private val armazenamento: Armazenamento, private val hoje: ()
 
     fun excluir(l: Lancamento, todasAsParcelas: Boolean = false) = mudar { d ->
         d.copy(lancamentos = d.lancamentos.filterNot { it.id == l.id || (todasAsParcelas && l.grupo != null && it.grupo == l.grupo) })
+    }
+
+    /** Desfaz uma exclusão (o que ainda estiver aqui não muda). */
+    fun devolver(excluidos: List<Lancamento>) = mudar { d ->
+        val ids = d.lancamentos.map { it.id }.toSet()
+        d.copy(lancamentos = d.lancamentos + excluidos.filter { it.id !in ids })
     }
 
     fun marcarPago(l: Lancamento, pago: Boolean) = salvar(l.copy(pago = pago, pagoEm = null))
@@ -217,6 +224,10 @@ class Repositorio(private val armazenamento: Armazenamento, private val hoje: ()
 
     /** Dia em que os dados de antes da última restauração foram guardados. */
     fun guardadoEm(): LocalDate? = armazenamento.guardadoEm()
+
+    /** Dias com cópia automática (os dados como estavam no começo do dia), do mais novo para o mais antigo. */
+    fun copias(): List<LocalDate> = armazenamento.copias()
+    fun voltarACopia(dia: LocalDate) = importar(checkNotNull(armazenamento.copia(dia)) { "Esta cópia não abriu." })
 
     /** Volta aos dados de antes da última restauração (os de agora ficam guardados no lugar deles). */
     fun voltarAoGuardado() = importar(checkNotNull(armazenamento.guardado()) { "Não há dados guardados." })

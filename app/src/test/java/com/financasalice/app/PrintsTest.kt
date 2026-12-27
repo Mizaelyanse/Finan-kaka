@@ -251,7 +251,7 @@ class PrintsTest {
 
     /** O botão "Gasto evitável" fica no fim do formulário: dá para rolar até ele e tocar. */
     @Test fun rolaAteGastoEvitavel() {
-        tela.setContent { TemaAlice { FormLancamento(Repositorio.doApp(tela.activity), Tipo.DESPESA, null, YearMonth.now()) {} } }
+        tela.setContent { TemaAlice { FormLancamento(Repositorio.doApp(tela.activity), Tipo.DESPESA, null) {} } }
         tela.onAllNodesWithText("Gasto evitável")[0].performScrollTo().performClick()
         tela.onAllNodesWithText("Gasto evitável")[0].performScrollTo().assertIsDisplayed()
     }
@@ -307,6 +307,22 @@ class PrintsTest {
         tela.mainClock.autoAdvance = false
         tela.setContent { TemaAlice { PopupGatinho(Categoria(11, "Assinaturas", true, 0xFF5F7A8C), 21_970, 10_000, 3) {} } }
         print("16_bronca_assinaturas")
+    }
+
+    @Test @Config(sdk = [35], qualifiers = "w411dp-h1600dp-xxhdpi") // alta: rolar com o relógio parado trava o teste
+    fun recadoECopias() {
+        val pasta = java.nio.file.Files.createTempDirectory("prints").toFile()
+        var dia = LocalDate.of(2026, 12, 24)
+        val r = Repositorio(ArmazenamentoArquivo(pasta) { dia }) { dia }
+        repeat(4) { r.adicionar(Lancamento(0, Tipo.DESPESA, 5_000, "Feira", dia, contaId = r.dados.contas[0].id)); dia = dia.plusDays(1) }
+        r.adicionar(Lancamento(0, Tipo.DESPESA, 12_000, "Luz", dia, contaId = r.dados.contas[0].id, pago = false))
+        Repositorio.usarNosTestes(r)
+        abrir()
+        tela.waitForIdle()
+        clica("Pagar"); tela.waitForIdle(); tela.mainClock.advanceTimeBy(500)
+        print("35_recado_pagar")
+        clica("Mais"); clica("Backup e restaurar")
+        print("36_copias_automaticas")
     }
 
     @Test fun telas() {
