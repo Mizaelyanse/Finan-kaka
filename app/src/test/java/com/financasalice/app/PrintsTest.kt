@@ -85,8 +85,8 @@ class PrintsTest {
     }
 
     /** Desenha todas as janelas abertas (tela, menus e diálogos), como o print do celular. */
-    private fun print(nome: String) {
-        tela.mainClock.advanceTimeBy(1200)
+    private fun print(nome: String, espera: Long = 1200) {
+        tela.mainClock.advanceTimeBy(espera)
         tela.waitForIdle()
         val raiz = tela.activity.window.decorView
         val bmp = Bitmap.createBitmap(raiz.width, raiz.height, Bitmap.Config.ARGB_8888)
@@ -126,9 +126,16 @@ class PrintsTest {
     @Test fun abertura() {
         tela.mainClock.autoAdvance = false
         tela.setContent { TemaAlice { AberturaApp(true) {} } }
-        print("01_abertura_blvck_bloc")
-        tela.mainClock.advanceTimeBy(Abertura.BLACK_BLOCK_MS + 600)
-        print("02_abertura_alice")
+        var t = 0L
+        listOf(900L, 1_400L, 1_700L, 2_900L, 3_900L, 5_300L).forEachIndexed { i, ate ->
+            print("01_intro_$i", espera = ate - t); t = ate
+        }
+    }
+
+    @Test fun aberturaNormal() {
+        tela.mainClock.autoAdvance = false
+        tela.setContent { TemaAlice { AberturaApp(false) {} } }
+        print("02_abertura")
     }
 
     @Test fun boasVindas() {

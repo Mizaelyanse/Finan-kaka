@@ -77,7 +77,8 @@ class MainActivity : ComponentActivity() {
         )
         setContent {
             TemaAlice {
-                val primeiraVez = rememberSaveable { !Abertura.jaVista(this) }
+                val primeiraVez = rememberSaveable { !Abertura.viuBoasVindas(this) }
+                val intro = rememberSaveable { !Abertura.viuIntro(this) }
                 var abertura by rememberSaveable { mutableStateOf(true) }
                 // Ícones da barra de status: claros na abertura preta, escuros sobre o verde
                 LaunchedEffect(abertura, Cores.escuro) {
@@ -88,7 +89,7 @@ class MainActivity : ComponentActivity() {
                 var boasVindas by rememberSaveable { mutableStateOf(primeiraVez) }
                 var tutorial by rememberSaveable { mutableStateOf(!Tutorial.jaVisto(this)) }
                 if (abertura) {
-                    AberturaApp(primeiraVez) { Abertura.marcarVista(this); abertura = false }
+                    AberturaApp(intro) { Abertura.marcarVista(this); abertura = false }
                 } else if (boasVindas) {
                     TelaBoasVindas { boasVindas = false }
                 } else {
