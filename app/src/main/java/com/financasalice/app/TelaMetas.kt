@@ -38,7 +38,8 @@ fun TelaMetas(repo: Repositorio, oculto: Boolean, voltar: () -> Unit) {
     Column(Modifier.fillMaxSize().background(Cores.Fundo)) {
         Topo("Metas", voltar)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            val total = d.metas.sumOf { it.guardado }
+            val metas = Calculos.metas(d)
+            val total = metas.sumOf { it.guardado }
             val alvo = d.metas.sumOf { it.alvo }
             Bloco {
                 Text("Guardado nas metas", color = Cores.TextoSuave, fontSize = 13.sp)
@@ -54,7 +55,7 @@ fun TelaMetas(repo: Repositorio, oculto: Boolean, voltar: () -> Unit) {
                 Text("Nenhuma meta ainda", fontWeight = FontWeight.Bold)
                 Vazio("Crie objetivos como viagem, reserva de emergência ou um móvel novo, e acompanhe quanto já foi guardado.")
             }
-            d.metas.forEach { m ->
+            metas.forEach { m ->
                 val p = Calculos.progressoMeta(m)
                 Bloco(titulo = m.nome, acao = { TextButton(onClick = { editando = m }) { Text("Editar", color = Cores.TextoSuave) } }) {
                     Row(verticalAlignment = Alignment.Bottom) {
@@ -82,21 +83,40 @@ fun TelaMetas(repo: Repositorio, oculto: Boolean, voltar: () -> Unit) {
     }
 
     if (nova || editando != null) {
-        EditarMeta(editando, fechar = { nova = false; editando = null }, excluir = { repo.excluirMeta(it); editando = null }) {
+        EditarMeta(editando, movimento = editando?.let { Calculos.movimentoDaMeta(d, it.id) } ?: 0, fechar = { nova = false; editando = null }, excluir = { repo.excluirMeta(it); editando = null }) {
             repo.salvarMeta(it); nova = false; editando = null
         }
     }
     movendo?.let { (m, guardar) ->
         var v by remember { mutableLongStateOf(0L) }
+        var contaId by remember { mutableStateOf(Calculos.contaProvavel(d, Tipo.TRANSFERENCIA)) }
+        val contas = d.contas.filter { !it.arquivada }
+        val meta = d.metas.firstOrNull { it.id == m.id } ?: m
+        val volta = Calculos.saiParaAConta(d, meta, v)
         AlertDialog(
             onDismissRequest = { movendo = null }, properties = DialogoDeCadastro,
             containerColor = Cores.CartaoAlto,
             title = { Text(if (guardar) "Guardar em ${m.nome}" else "Retirar de ${m.nome}", fontWeight = FontWeight.Bold) },
-            text = { CampoValor("Valor", v, { v = it }) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    CampoValor("Valor", v, { v = it })
+                    if (guardar || Calculos.movimentoDaMeta(d, m.id) > 0)
+                        Seletor(if (guardar) "Sai da conta" else "Volta para a conta", contas, d.conta(contaId), { it.nome }, { contaId = it.id }, icone = { IconeBanco(it.banco, 26) })
+                    Text(
+                        when {
+                            guardar && contas.isEmpty() -> "Cadastre uma conta primeiro (Mais → Contas)."
+                            guardar -> "Sai do saldo da conta e fica na meta. Não conta como gasto."
+                            v > m.guardado -> "Esta meta só tem ${Formato.moeda(m.guardado, oculto)}."
+                            v > volta -> "${Formato.moeda(v - volta, oculto)} já estavam na meta sem ter saído de uma conta do app, então essa parte não muda o saldo."
+                            else -> "Volta para o saldo da conta. Não conta como receita."
+                        },
+                        color = Cores.TextoSuave, fontSize = 12.sp,
+                    )
+                }
+            },
             confirmButton = {
-                TextButton(onClick = umaVez {
-                    val novo = if (guardar) m.guardado + v else (m.guardado - v).coerceAtLeast(0)
-                    repo.salvarMeta(m.copy(guardado = novo)); movendo = null
+                TextButton(enabled = v > 0 && if (guardar) contaId != null else v <= m.guardado, onClick = umaVez {
+                    repo.moverMeta(m, contaId, v, guardar); movendo = null
                 }) { Text(if (guardar) "Guardar" else "Retirar") }
             },
             dismissButton = { TextButton(onClick = { movendo = null }) { Text("Cancelar") } },
@@ -105,7 +125,7 @@ fun TelaMetas(repo: Repositorio, oculto: Boolean, voltar: () -> Unit) {
 }
 
 @Composable
-private fun EditarMeta(meta: Meta?, fechar: () -> Unit, excluir: (Meta) -> Unit, salvar: (Meta) -> Unit) {
+private fun EditarMeta(meta: Meta?, movimento: Centavos, fechar: () -> Unit, excluir: (Meta) -> Unit, salvar: (Meta) -> Unit) {
     var nome by rememberSaveable { mutableStateOf(meta?.nome ?: "") }
     var alvo by rememberSaveable { mutableLongStateOf(meta?.alvo ?: 0L) }
     var guardado by rememberSaveable { mutableLongStateOf(meta?.guardado ?: 0L) }
@@ -121,6 +141,7 @@ private fun EditarMeta(meta: Meta?, fechar: () -> Unit, excluir: (Meta) -> Unit,
                 Campo("Nome (ex.: Viagem)", nome, { nome = it })
                 CampoValor("Quanto quer juntar", alvo, { alvo = it })
                 CampoValor("Já guardado", guardado, { guardado = it })
+                Text("Este campo não mexe no saldo. Para tirar da conta, use o botão Guardar.", color = Cores.TextoSuave, fontSize = 12.sp)
                 Interruptor("Tem prazo", comPrazo) { comPrazo = it }
                 if (comPrazo) CampoData("Prazo", LocalDate.parse(prazo), { prazo = it.toString() })
                 if (meta != null) TextButton(onClick = { confirmar = true }) { Text("Excluir meta", color = Cores.Despesa) }
@@ -128,10 +149,10 @@ private fun EditarMeta(meta: Meta?, fechar: () -> Unit, excluir: (Meta) -> Unit,
         },
         confirmButton = {
             TextButton(enabled = nome.isNotBlank() && alvo > 0, onClick = umaVez {
-                salvar(Meta(meta?.id ?: 0, nome.trim(), alvo, guardado, if (comPrazo) LocalDate.parse(prazo) else null))
+                salvar(Meta(meta?.id ?: 0, nome.trim(), alvo, guardado - movimento, if (comPrazo) LocalDate.parse(prazo) else null))
             }) { Text("Salvar") }
         },
         dismissButton = { TextButton(onClick = fechar) { Text("Cancelar") } },
     )
-    if (confirmar && meta != null) Confirmar("Excluir meta", "Excluir a meta \"${meta.nome}\"?", confirmar = { confirmar = false; excluir(meta) }, cancelar = { confirmar = false })
+    if (confirmar && meta != null) Confirmar("Excluir meta", "Excluir a meta \"${meta.nome}\"?" + if (movimento > 0) " O que saiu das suas contas para ela (${Formato.moeda(movimento)}) volta para o saldo." else "", confirmar = { confirmar = false; excluir(meta) }, cancelar = { confirmar = false })
 }

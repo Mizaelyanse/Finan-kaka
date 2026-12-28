@@ -62,6 +62,9 @@ class ArmazenamentoArquivo(private val pasta: File, private val hoje: () -> Loca
         return null
     }
 
+    /** Lê sem mexer em nada: um arquivo que não abre continua no lugar, para o app avisar quando for aberto. */
+    fun espiar(): Dados? = listOf(arquivo, copia).firstNotNullOfOrNull { f -> runCatching { Json.ler(f.readText()) }.getOrNull() }
+
     private fun lido(f: File): String? = runCatching { f.readText().also { Json.ler(it) } }.getOrNull()
 
     @Synchronized

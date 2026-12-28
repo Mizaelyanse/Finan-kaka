@@ -160,6 +160,7 @@ object Sub {
     const val GRAFICOS = "graficos"
     const val CALENDARIO = "calendario"
     const val EVITAVEIS = "evitaveis"
+    const val AVISOS = "avisos"
     fun fatura(cartaoId: Long, mes: YearMonth) = "fatura:$cartaoId:$mes"
 }
 
@@ -191,6 +192,7 @@ fun App(tutorial: Boolean = false, fimTutorial: () -> Unit = {}) {
         val p = ctx.getSharedPreferences("preferencias", Context.MODE_PRIVATE)
         if (!p.getBoolean("avisos_v6", false)) { repo.completarAvisosPadrao(); p.edit().putBoolean("avisos_v6", true).apply() }
     }
+    LaunchedEffect(Unit) { Avisos.agendar(ctx) }
     // Virou o mês com o app aberto: vai para o mês novo e lança as contas fixas dele
     var mesDeHoje by rememberSaveable { mutableStateOf(YearMonth.from(Relogio.hoje).toString()) }
     LaunchedEffect(Relogio.hoje) {
@@ -267,6 +269,7 @@ fun App(tutorial: Boolean = false, fimTutorial: () -> Unit = {}) {
             s == Sub.BACKUP -> TelaBackup(repo, voltar)
             s == Sub.RELATORIO -> TelaRelatorio(repo, mes, oculto, voltar)
             s == Sub.SOBRE -> TelaSobre(voltar)
+            s == Sub.AVISOS -> TelaAvisos(repo, voltar)
             s == Sub.METAS -> TelaMetas(repo, oculto, voltar)
             s == Sub.GATINHO -> TelaGatinho(repo, voltar)
             s == Sub.GRAFICOS -> TelaGraficos(repo, mes, mudarMes, oculto, voltar)

@@ -22,11 +22,11 @@ Faltam (mandar a imagem e dizer qual é qual):
 
 ## Melhorias da auditoria (versão 22)
 Os erros foram corrigidos na versão seguinte. Ficaram para depois, na ordem que for escolhida:
-- [ ] Conta fixa no cartão de crédito (streaming, academia): hoje só dá em conta.
-- [ ] Notificação de vencimento, mesmo com o app fechado.
+- [x] (feito) Conta fixa no cartão de crédito (streaming, academia).
+- [x] (feito) Notificação de vencimento, mesmo com o app fechado.
 - [x] (feito) "Desfazer" depois de tocar em Pagar e ao excluir.
 - [ ] Botão "Receber" para receitas pendentes.
-- [ ] Metas: guardar dinheiro tirar do saldo disponível.
+- [x] (feito) Metas: guardar dinheiro tira do saldo da conta; retirar devolve.
 - [ ] Juntar os dois limites (o do Planejamento e o do gatinho).
 - [ ] Bloqueio por digital ou senha.
 - [ ] "Ver todas" das contas a pagar mostrar também as atrasadas de outros meses.

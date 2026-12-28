@@ -32,8 +32,14 @@ object Calculos {
     fun faltaPagarFatura(d: Dados, cartao: Cartao, mes: YearMonth): Centavos =
         (totalFatura(d, cartao, mes) - pagoFatura(d, cartao, mes)).coerceAtLeast(0)
 
-    /** Quanto do limite está tomado: tudo que foi comprado e ainda não foi pago. */
-    fun limiteUsado(d: Dados, cartao: Cartao): Centavos = faturasAbertas(d, cartao).sumOf { it.falta }
+    /**
+     * Quanto do limite está tomado: tudo que foi comprado e ainda não foi pago. Com [hoje], a conta fixa
+     * dos próximos meses fica de fora: ao contrário da parcela, ela só toma limite quando é cobrada.
+     */
+    fun limiteUsado(d: Dados, cartao: Cartao, hoje: LocalDate? = null): Centavos {
+        val x = if (hoje == null) d else d.copy(lancamentos = d.lancamentos.filterNot { it.tipo == Tipo.DESPESA_CARTAO && it.fixaId != null && it.data.isAfter(hoje) })
+        return faturasAbertas(x, cartao).sumOf { it.falta }
+    }
 
     fun limiteDisponivel(d: Dados, cartao: Cartao): Centavos = cartao.limite - limiteUsado(d, cartao)
 
@@ -140,9 +146,10 @@ object Calculos {
             Tipo.PAGAMENTO_FATURA -> l.contaId !in existem
             else -> false
         }
-        if (d.fixas.all { it.contaId in emUso } && d.lancamentos.none(::perdido)) return d
+        fun fixaPerdida(f: ContaFixa) = f.cartaoId == null && f.contaId !in emUso
+        if (d.fixas.none(::fixaPerdida) && d.lancamentos.none(::perdido)) return d
         return d.copy(
-            fixas = d.fixas.map { if (it.contaId in emUso) it else it.copy(contaId = outra) },
+            fixas = d.fixas.map { if (fixaPerdida(it)) it.copy(contaId = outra) else it },
             lancamentos = d.lancamentos.map { if (perdido(it)) it.copy(contaId = outra) else it },
         )
     }
@@ -247,18 +254,22 @@ object Calculos {
         val fixas = d.fixas.map { f ->
             if (!f.ativa) return@map f
             var m = f.geradoAte?.plusMonths(1) ?: f.inicio
+            val cartao = d.cartao(f.cartaoId)
             if (m.isAfter(ate)) return@map f
             while (!m.isAfter(ate)) {
+                val data = noDia(m, f.dia)
                 novos += Lancamento(
                     id = id++,
-                    tipo = if (f.despesa) Tipo.DESPESA else Tipo.RECEITA,
+                    tipo = if (!f.despesa) Tipo.RECEITA else if (cartao != null) Tipo.DESPESA_CARTAO else Tipo.DESPESA,
                     valor = f.valor,
                     descricao = f.descricao,
-                    data = noDia(m, f.dia),
+                    data = data,
                     categoriaId = f.categoriaId,
-                    contaId = f.contaId,
-                    pago = false,
+                    contaId = f.contaId.takeIf { cartao == null },
+                    cartaoId = cartao?.id,
+                    pago = cartao != null, // no cartão, quem fica "a pagar" é a fatura
                     fixaId = f.id,
+                    faturaRef = cartao?.let { mesFatura(it, data) },
                 )
                 m = m.plusMonths(1)
             }
@@ -276,7 +287,7 @@ object Calculos {
         val antes = d.fixas.firstOrNull { it.id == f.id } ?: return d
         val mes = YearMonth.from(hoje)
         val adiante = d.lancamentos.filter { it.fixaId == f.id && YearMonth.from(it.data).isAfter(mes) }
-        val (pagos, abertos) = adiante.partition { it.pago }
+        val (pagos, abertos) = adiante.partition { it.pago && it.tipo != Tipo.DESPESA_CARTAO }
         val ids = abertos.map { it.id }.toSet()
         var ate = antes.geradoAte
         if (!f.ativa && ate != null) {
@@ -292,12 +303,20 @@ object Calculos {
             lancamentos = if (!f.ativa) d.lancamentos.filterNot { it.id in ids } else d.lancamentos.map { l ->
                 if (l.id !in ids) return@map l
                 val m = YearMonth.from(l.data)
+                val data = if (l.data == noDia(m, antes.dia)) noDia(m, f.dia) else l.data
+                // Mudou de conta para cartão (ou o contrário), menos no mês que a pessoa já tinha trocado à mão
+                val noPadrao = l.cartaoId == antes.cartaoId && (antes.cartaoId != null || l.contaId == antes.contaId)
+                val cartao = d.cartao(if (noPadrao) f.cartaoId else l.cartaoId)
                 l.copy(
+                    tipo = if (l.tipo == Tipo.RECEITA) l.tipo else if (cartao != null) Tipo.DESPESA_CARTAO else Tipo.DESPESA,
+                    cartaoId = cartao?.id,
+                    pago = cartao != null,
+                    faturaRef = cartao?.let { c -> l.faturaRef.takeIf { l.cartaoId == c.id && l.data == data } ?: mesFatura(c, data) },
                     descricao = if (l.descricao == antes.descricao) f.descricao else l.descricao,
                     valor = if (l.valor == antes.valor) f.valor else l.valor,
                     categoriaId = if (l.categoriaId == antes.categoriaId) f.categoriaId else l.categoriaId,
-                    contaId = if (l.contaId == antes.contaId) f.contaId else l.contaId,
-                    data = if (l.data == noDia(m, antes.dia)) noDia(m, f.dia) else l.data,
+                    contaId = if (cartao != null) null else if (noPadrao) f.contaId else l.contaId,
+                    data = data,
                 )
             },
         )
@@ -339,6 +358,19 @@ object Calculos {
         val aviso = d.avisos.firstOrNull { it.categoriaId == cat && it.ativo } ?: return null
         return aviso.takeIf { gastoNaCategoria(d, cat, YearMonth.from(l.data)) > it.limite }
     }
+
+    /** Quanto a meta tem: o que já tinha, mais o que foi guardado pelas contas, menos o que foi retirado. */
+    fun guardadoNa(d: Dados, m: Meta): Centavos = m.guardado + movimentoDaMeta(d, m.id)
+
+    fun movimentoDaMeta(d: Dados, metaId: Long): Centavos =
+        d.lancamentos.filter { it.metaId == metaId }.sumOf { if (it.contaId != null) it.valor else -it.valor }
+
+    /** De [valor] retirado da meta, quanto volta para a conta: só o que tinha saído dela. */
+    fun saiParaAConta(d: Dados, m: Meta, valor: Centavos): Centavos =
+        minOf(valor, guardadoNa(d, m), movimentoDaMeta(d, m.id)).coerceAtLeast(0)
+
+    /** As metas com [Meta.guardado] já somado, para mostrar. */
+    fun metas(d: Dados): List<Meta> = d.metas.map { it.copy(guardado = guardadoNa(d, it).coerceAtLeast(0)) }
 
     fun progressoMeta(m: Meta): Float = if (m.alvo <= 0) 0f else (m.guardado.toFloat() / m.alvo).coerceIn(0f, 1f)
 

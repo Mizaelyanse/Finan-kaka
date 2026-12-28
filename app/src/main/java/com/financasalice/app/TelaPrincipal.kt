@@ -141,6 +141,8 @@ fun TelaPrincipal(
                 Spacer(Modifier.height(12.dp))
                 Divisor()
                 LinhaValor("Total", Formato.moeda(contas.sumOf { Calculos.saldoConta(d, it, ate) }, oculto), negrito = true)
+                val nasMetas = Calculos.metas(d).sumOf { it.guardado }
+                if (nasMetas > 0) LinhaValor("Guardado nas metas", Formato.moeda(nasMetas, oculto), Cores.TextoSuave) { abrirSub(Sub.METAS) }
             }
 
             // ---------- Cartões ----------
@@ -169,6 +171,7 @@ fun TelaPrincipal(
             val faturas = Calculos.faturasAPagar(d, mes, hoje)
             if (aPagar.isNotEmpty() || faturas.isNotEmpty()) {
                 TituloGrupo("Contas a pagar")
+                ConviteAvisos()
                 Bloco(titulo = "Pendentes", acao = { Text(Formato.moeda(aPagar.sumOf { it.valor } + faturas.sumOf { it.falta }, oculto), color = Cores.Despesa, fontWeight = FontWeight.Bold) }) {
                     faturas.forEach { f ->
                         val ver = { abrirSub(Sub.fatura(f.cartao.id, f.mes)) }
@@ -289,7 +292,7 @@ private fun LinhaPendente(titulo: String, vence: LocalDate, valor: Centavos, hoj
 fun ResumoCartao(d: Dados, c: Cartao, mes: YearMonth, oculto: Boolean, tocar: () -> Unit) {
     val total = Calculos.totalFatura(d, c, mes)
     val falta = Calculos.faltaPagarFatura(d, c, mes)
-    val usado = Calculos.limiteUsado(d, c)
+    val usado = Calculos.limiteUsado(d, c, Relogio.hoje)
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = tocar).padding(vertical = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("▭", color = Cores.Cartao2, fontSize = 18.sp, fontWeight = FontWeight.Bold)

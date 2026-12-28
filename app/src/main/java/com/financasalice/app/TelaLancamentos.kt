@@ -193,7 +193,10 @@ fun LinhaLancamento(l: Lancamento, d: Dados, oculto: Boolean, compacta: Boolean 
     val cat = d.categoria(l.categoriaId)
     val titulo = l.descricao.ifBlank { cat?.nome ?: l.tipo.rotulo }
     val onde = when (l.tipo) {
-        Tipo.TRANSFERENCIA -> "${d.conta(l.contaId)?.nome ?: "?"} → ${d.conta(l.contaDestinoId)?.nome ?: "?"}"
+        Tipo.TRANSFERENCIA -> {
+            val meta = l.metaId?.let { id -> "Meta" + (d.metas.firstOrNull { it.id == id }?.let { " ${it.nome}" } ?: "") }
+            "${d.conta(l.contaId)?.nome ?: meta ?: "?"} → ${d.conta(l.contaDestinoId)?.nome ?: meta ?: "?"}"
+        }
         Tipo.DESPESA_CARTAO -> d.cartao(l.cartaoId)?.nome ?: "Cartão"
         Tipo.PAGAMENTO_FATURA -> d.conta(l.contaId)?.nome ?: ""
         else -> d.conta(l.contaId)?.nome ?: ""

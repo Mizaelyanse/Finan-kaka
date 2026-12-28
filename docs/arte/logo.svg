@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024"><defs>
+<linearGradient id="cap" x1="0" x2="1"><stop offset="0" stop-color="#17337F"/><stop offset=".28" stop-color="#2F5BC4"/><stop offset=".6" stop-color="#2248A6"/><stop offset="1" stop-color="#122A6B"/></linearGradient>
+<linearGradient id="tampa" x1="0" x2="1"><stop offset="0" stop-color="#1E3F96"/><stop offset=".35" stop-color="#4674DE"/><stop offset="1" stop-color="#1A3785"/></linearGradient>
+<linearGradient id="cab" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4A2A1B"/><stop offset="1" stop-color="#8A5233"/></linearGradient>
+<linearGradient id="pele" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#EDB795"/><stop offset=".25" stop-color="#F7CBAC"/><stop offset="1" stop-color="#F3BE9C"/></linearGradient>
+<radialGradient id="fundo" cx=".5" cy=".42" r=".75"><stop offset="0" stop-color="#6DB58B"/><stop offset="1" stop-color="#3F7A58"/></radialGradient>
+<clipPath id="rosto"><path d="M322 420 C318 640 350 745 420 800 C470 838 554 838 604 800 C674 745 706 640 702 420 Z"/></clipPath>
+<clipPath id="l1"><path d="M338 566 C334 540 350 528 380 530 L462 540 C486 543 494 556 490 580 C484 626 452 648 414 644 C368 640 344 612 338 566 Z"/></clipPath>
+</defs><rect width="1024" height="1024" fill="url(#fundo)"/><g transform="translate(512 498) scale(1.12) translate(-512 -512)">
+<!-- cabelo atrás -->
+<path d="M300 420 C236 560 250 700 214 830 C200 890 206 960 226 1030 L798 1030 C818 960 824 890 810 830 C774 700 788 560 724 420 Z" fill="url(#cab)"/>
+<!-- blusa e pescoço -->
+<path d="M446 770 L578 770 L586 880 L438 880 Z" fill="#E3A683"/>
+<path d="M300 1030 C304 920 360 880 436 866 C470 906 554 906 588 866 C664 880 720 920 724 1030 Z" fill="#1D1D21"/>
+<!-- rosto -->
+<path d="M322 420 C318 640 350 745 420 800 C470 838 554 838 604 800 C674 745 706 640 702 420 Z" fill="url(#pele)"/>
+<g clip-path="url(#rosto)"><rect x="300" y="410" width="430" height="82" fill="#C98B67" opacity=".55"/>
+<ellipse cx="376" cy="690" rx="44" ry="26" fill="#F09A86" opacity=".45"/><ellipse cx="648" cy="690" rx="44" ry="26" fill="#F09A86" opacity=".45"/></g>
+<!-- sobrancelhas -->
+<path d="M352 528 C384 502 428 502 470 522" fill="none" stroke="#3D2418" stroke-width="15" stroke-linecap="round"/>
+<path d="M554 522 C596 500 640 502 672 526" fill="none" stroke="#3D2418" stroke-width="15" stroke-linecap="round"/>
+<g transform="translate(414 588)">
+<path d="M-40 4 C-24 -26 24 -26 40 4 C24 22 -24 22 -40 4 Z" fill="#fff"/>
+<circle cx="2" cy="-1" r="19" fill="#5B3A29"/><circle cx="2" cy="-1" r="10" fill="#20130D"/><circle cx="9" cy="-8" r="5.5" fill="#fff"/>
+<path d="M-42 5 C-24 -29 24 -29 42 5" fill="none" stroke="#2A1810" stroke-width="8" stroke-linecap="round"/></g><g transform="translate(610 588)">
+<path d="M-40 4 C-24 -26 24 -26 40 4 C24 22 -24 22 -40 4 Z" fill="#fff"/>
+<circle cx="2" cy="-1" r="19" fill="#5B3A29"/><circle cx="2" cy="-1" r="10" fill="#20130D"/><circle cx="9" cy="-8" r="5.5" fill="#fff"/>
+<path d="M-42 5 C-24 -29 24 -29 42 5" fill="none" stroke="#2A1810" stroke-width="8" stroke-linecap="round"/></g>
+<!-- nariz e boca de lado -->
+<path d="M514 622 C508 652 494 668 500 680 C508 692 528 692 536 682" fill="none" stroke="#D08E6C" stroke-width="8" stroke-linecap="round"/>
+<path d="M450 744 C478 724 496 726 510 733 C526 726 548 728 578 736 C560 770 484 776 450 744 Z" fill="#D9566E"/>
+<path d="M450 744 C484 750 530 752 578 736" fill="none" stroke="#A93A52" stroke-width="6" stroke-linecap="round"/>
+<path d="M494 763 C512 768 532 766 546 760" fill="none" stroke="#F3A3B1" stroke-width="6" stroke-linecap="round"/>
+<!-- óculos -->
+<g fill="#fff" fill-opacity=".16" stroke="#8E8A86" stroke-width="10" stroke-linejoin="round">
+<path d="M336 556 C330 536 344 528 374 530 L462 540 C488 543 496 556 492 580 C486 626 454 652 414 648 C368 644 346 606 336 556 Z"/>
+<path d="M688 556 C694 536 680 528 650 530 L562 540 C536 543 528 556 532 580 C538 626 570 652 610 648 C656 644 678 606 688 556 Z"/></g>
+<path d="M492 572 C504 562 520 562 532 572" fill="none" stroke="#8E8A86" stroke-width="10" stroke-linecap="round"/>
+<!-- mechas da frente -->
+<path d="M330 452 C296 560 316 660 290 760 C268 850 270 940 300 1030 L226 1030 C200 950 204 880 220 820 C250 700 238 570 300 430 Z" fill="#6B3E27"/>
+<path d="M694 452 C728 560 708 660 734 760 C756 850 754 940 724 1030 L798 1030 C824 950 820 880 804 820 C774 700 786 570 724 430 Z" fill="#6B3E27"/>
+<path d="M270 640 C262 740 236 820 248 960 M754 640 C762 740 788 820 776 960" fill="none" stroke="#A3683F" stroke-width="9" stroke-linecap="round" opacity=".7"/>
+<!-- tira do capacete -->
+<path d="M316 440 C312 660 366 790 452 834 C490 850 534 850 572 834 C658 790 712 660 708 440" fill="none" stroke="#1A1A1D" stroke-width="20"/>
+<rect x="306" y="596" width="36" height="46" rx="8" fill="#1A1A1D" stroke="#4A4A50" stroke-width="5" transform="rotate(-6 324 619)"/>
+<rect x="682" y="596" width="36" height="46" rx="8" fill="#1A1A1D" stroke="#4A4A50" stroke-width="5" transform="rotate(6 700 619)"/>
+<!-- capacete azul -->
+<g transform="translate(0 -38) translate(0 520) scale(1 .8) translate(0 -520)">
+<path d="M420 128 C420 100 604 100 604 128 L612 160 L412 160 Z" fill="#1E3F96"/>
+<path d="M214 236 C230 160 380 136 512 136 C644 136 794 160 810 236 Z" fill="url(#tampa)"/>
+<rect x="192" y="226" width="640" height="40" rx="20" fill="url(#cap)"/>
+<path d="M214 262 L810 262 L786 470 C700 500 324 500 238 470 Z" fill="url(#cap)"/>
+<path d="M228 388 C330 412 694 412 796 388" fill="none" stroke="#0F2560" stroke-width="10" opacity=".75"/>
+<path d="M229 400 C330 424 694 424 795 400" fill="none" stroke="#6E95EE" stroke-width="5" opacity=".6"/>
+<path d="M226 462 C330 502 694 502 798 462 C806 470 804 488 790 494 C690 528 334 528 234 494 C220 488 218 470 226 462 Z" fill="#1B3A8C"/>
+<path d="M264 290 L278 372" stroke="#A9C3FF" stroke-width="16" stroke-linecap="round" opacity=".55"/>
+<text x="512" y="372" text-anchor="middle" font-family="Liberation Sans,Arial" font-weight="900" font-size="124" fill="#fff">R$</text></g></g></svg>

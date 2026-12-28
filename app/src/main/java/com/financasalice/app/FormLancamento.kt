@@ -87,6 +87,10 @@ fun FormLancamento(repo: Repositorio, tipoInicial: Tipo, existente: Lancamento?,
     BackHandler(onBack = voltar)
     var erro by rememberSaveable { mutableStateOf<String?>(null) }
 
+    // Dinheiro guardado ou retirado de uma meta: um dos lados é a meta, não uma conta
+    val daMeta = existente?.metaId != null
+    val retirou = daMeta && existente?.contaId == null
+
     val nomeTipo = when (tipo) {
         Tipo.RECEITA -> "receita"; Tipo.DESPESA -> "despesa"; Tipo.DESPESA_CARTAO -> "despesa no cartão"
         Tipo.TRANSFERENCIA -> "transferência"; Tipo.PAGAMENTO_FATURA -> "pagamento de fatura"
@@ -99,8 +103,8 @@ fun FormLancamento(repo: Repositorio, tipoInicial: Tipo, existente: Lancamento?,
             valor <= 0 -> "Digite o valor."
             tipo == Tipo.DESPESA_CARTAO && cartaoId == null -> "Cadastre um cartão primeiro (Mais → Cartões de crédito)."
             tipo != Tipo.DESPESA_CARTAO && contasAtivas.isEmpty() -> "Cadastre uma conta primeiro (Mais → Contas)."
-            tipo != Tipo.DESPESA_CARTAO && contaId == null -> "Escolha a conta."
-            tipo == Tipo.TRANSFERENCIA && (destinoId == null || destinoId == contaId) -> "Escolha uma conta de destino diferente da de origem."
+            tipo != Tipo.DESPESA_CARTAO && contaId == null && !retirou -> "Escolha a conta."
+            tipo == Tipo.TRANSFERENCIA && !daMeta && (destinoId == null || destinoId == contaId) -> "Escolha uma conta de destino diferente da de origem."
             else -> null
         }
         if (erro != null) return
@@ -112,8 +116,9 @@ fun FormLancamento(repo: Repositorio, tipoInicial: Tipo, existente: Lancamento?,
             descricao = descricao.trim(),
             data = data,
             categoriaId = if (tipo == Tipo.TRANSFERENCIA || tipo == Tipo.PAGAMENTO_FATURA) null else categoriaId,
-            contaId = if (tipo == Tipo.DESPESA_CARTAO) null else contaId,
-            contaDestinoId = if (tipo == Tipo.TRANSFERENCIA) destinoId else null,
+            contaId = if (tipo == Tipo.DESPESA_CARTAO || retirou) null else contaId,
+            contaDestinoId = if (tipo == Tipo.TRANSFERENCIA && (!daMeta || retirou)) destinoId else null,
+            metaId = existente?.metaId,
             cartaoId = if (tipo == Tipo.DESPESA_CARTAO || tipo == Tipo.PAGAMENTO_FATURA) (if (tipo == Tipo.PAGAMENTO_FATURA) existente?.cartaoId else cartaoId) else null,
             pago = if (tipo == Tipo.RECEITA || tipo == Tipo.DESPESA) pago else true,
             parcela = existente?.parcela ?: 1,
@@ -127,7 +132,7 @@ fun FormLancamento(repo: Repositorio, tipoInicial: Tipo, existente: Lancamento?,
         )
         when {
             existente != null -> repo.salvar(base)
-            repetir && (tipo == Tipo.RECEITA || tipo == Tipo.DESPESA) -> repo.adicionarRecorrente(base)
+            repetir && (tipo == Tipo.RECEITA || tipo == Tipo.DESPESA || (tipo == Tipo.DESPESA_CARTAO && parcelas == 1)) -> repo.adicionarRecorrente(base)
             else -> repo.adicionar(base, if (tipo == Tipo.DESPESA_CARTAO) parcelas else 1)
         }
         salvo(base)
@@ -185,8 +190,8 @@ fun FormLancamento(repo: Repositorio, tipoInicial: Tipo, existente: Lancamento?,
                     }
                 }
                 Tipo.TRANSFERENCIA -> {
-                    Seletor("De (sai desta conta)", contasAtivas, d.conta(contaId), { it.nome }, { contaId = it.id }, icone = { IconeBanco(it.banco, 26) })
-                    Seletor("Para (entra nesta conta)", contasAtivas, d.conta(destinoId), { it.nome }, { destinoId = it.id }, icone = { IconeBanco(it.banco, 26) })
+                    if (!retirou) Seletor("De (sai desta conta)", contasAtivas, d.conta(contaId), { it.nome }, { contaId = it.id }, icone = { IconeBanco(it.banco, 26) })
+                    if (!daMeta || retirou) Seletor("Para (entra nesta conta)", contasAtivas, d.conta(destinoId), { it.nome }, { destinoId = it.id }, icone = { IconeBanco(it.banco, 26) })
                 }
                 else -> Seletor(if (tipo == Tipo.RECEITA) "Entra na conta" else "Sai da conta", contasAtivas, d.conta(contaId), { it.nome }, { contaId = it.id }, icone = { IconeBanco(it.banco, 26) })
             }
@@ -203,6 +208,7 @@ fun FormLancamento(repo: Repositorio, tipoInicial: Tipo, existente: Lancamento?,
             }
 
             if (tipo == Tipo.DESPESA_CARTAO && existente == null) {
+                if (parcelas == 1) Interruptor("Repetir todo mês", repetir, "Assinatura ou mensalidade: entra sozinha na fatura todo mês (edite em Mais → Contas fixas).") { repetir = it }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Parcelas", fontWeight = FontWeight.SemiBold)
@@ -214,6 +220,7 @@ fun FormLancamento(repo: Repositorio, tipoInicial: Tipo, existente: Lancamento?,
                 }
             }
             if (existente != null && existente.parcelas > 1) Text("Parcela ${existente.parcela} de ${existente.parcelas}", color = Cores.TextoSuave)
+            if (daMeta) Text(if (retirou) "Retirado de uma meta: mudar o valor muda a meta também." else "Guardado numa meta: mudar o valor muda a meta também.", color = Cores.TextoSuave, fontSize = 13.sp)
             if (existente?.fixaId != null) Text("Lançado por uma conta fixa.", color = Cores.TextoSuave, fontSize = 13.sp)
 
             if (Evitavel.podeSer(tipo)) {

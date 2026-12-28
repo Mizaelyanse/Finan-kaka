@@ -66,14 +66,15 @@ class Repositorio(private val armazenamento: Armazenamento, private val hoje: ()
     fun adicionarRecorrente(l: Lancamento) = mudar { d ->
         val fixaId = d.proximoId
         val mes = YearMonth.from(l.data)
+        val noCartao = l.tipo == Tipo.DESPESA_CARTAO
         val fixa = ContaFixa(
             id = fixaId, descricao = l.descricao, valor = l.valor, dia = l.data.dayOfMonth,
-            despesa = l.tipo == Tipo.DESPESA, categoriaId = l.categoriaId, contaId = l.contaId,
+            despesa = l.tipo != Tipo.RECEITA, cartaoId = l.cartaoId.takeIf { noCartao }, categoriaId = l.categoriaId, contaId = l.contaId,
             inicio = mes, geradoAte = mes,
         )
         d.copy(
             fixas = d.fixas + fixa,
-            lancamentos = d.lancamentos + l.copy(id = fixaId + 1, fixaId = fixaId),
+            lancamentos = d.lancamentos + l.copy(id = fixaId + 1, fixaId = fixaId, faturaRef = d.faturaPara(l)),
             proximoId = fixaId + 2,
         )
     }.also { garantirFixas(YearMonth.from(hoje())) }
@@ -146,9 +147,15 @@ class Repositorio(private val armazenamento: Armazenamento, private val hoje: ()
     }
 
     fun excluirCartao(c: Cartao) = mudar { d ->
-        val usado = d.lancamentos.any { it.cartaoId == c.id }
-        if (usado) d.copy(cartoes = d.cartoes.map { if (it.id == c.id) it.copy(arquivado = true) else it })
-        else d.copy(cartoes = d.cartoes.filterNot { it.id == c.id })
+        // As contas fixas dele passam para outro cartão em uso (ou para uma conta), já nos próximos meses
+        val outro = d.cartoes.firstOrNull { !it.arquivado && it.id != c.id }?.id
+        val conta = d.contas.firstOrNull { !it.arquivada }?.id
+        val x = d.fixas.filter { it.cartaoId == c.id }.fold(d) { a, f ->
+            Calculos.mudarFixa(a, f.copy(cartaoId = outro, contaId = conta.takeIf { outro == null }), hoje())
+        }
+        val usado = x.lancamentos.any { it.cartaoId == c.id }
+        if (usado) x.copy(cartoes = x.cartoes.map { if (it.id == c.id) it.copy(arquivado = true) else it })
+        else x.copy(cartoes = x.cartoes.filterNot { it.id == c.id })
     }
 
     fun salvarCategoria(c: Categoria) = mudar { d ->
@@ -169,17 +176,23 @@ class Repositorio(private val armazenamento: Armazenamento, private val hoje: ()
 
     fun salvarFixa(f: ContaFixa) {
         mudar { d ->
-            if (f.id == 0L) d.comId().let { (id, d2) -> d2.copy(fixas = d2.fixas + f.copy(id = id)) }
+            if (f.id == 0L) d.comId().let { (id, d2) -> d2.copy(fixas = d2.fixas + f.copy(id = id, inicio = comeco(f))) }
             else Calculos.mudarFixa(d, f, hoje())
         }
         garantirFixas(YearMonth.from(hoje()))
     }
 
-    /** Apaga a conta fixa e os lançamentos dela que ainda não foram pagos. */
+    /** No cartão, o dia que já passou neste mês não entra: a compra cairia numa fatura que pode já estar fechada. */
+    private fun comeco(f: ContaFixa): YearMonth {
+        val mes = YearMonth.from(hoje())
+        return if (f.cartaoId != null && f.inicio == mes && f.dia < hoje().dayOfMonth) mes.plusMonths(1) else f.inicio
+    }
+
+    /** Apaga a conta fixa e os lançamentos dela que ainda não foram pagos (no cartão: os que ainda não chegaram). */
     fun excluirFixa(f: ContaFixa) = mudar { d ->
         d.copy(
             fixas = d.fixas.filterNot { it.id == f.id },
-            lancamentos = d.lancamentos.filterNot { it.fixaId == f.id && !it.pago },
+            lancamentos = d.lancamentos.filterNot { it.fixaId == f.id && (!it.pago || (it.tipo == Tipo.DESPESA_CARTAO && it.data.isAfter(hoje()))) },
         )
     }
 
@@ -188,7 +201,25 @@ class Repositorio(private val armazenamento: Armazenamento, private val hoje: ()
         else d.copy(metas = d.metas.map { if (it.id == m.id) m else it })
     }
 
-    fun excluirMeta(m: Meta) = mudar { d -> d.copy(metas = d.metas.filterNot { it.id == m.id }) }
+    /** O que saiu das contas para a meta volta para elas. */
+    fun excluirMeta(m: Meta) = mudar { d -> d.copy(metas = d.metas.filterNot { it.id == m.id }, lancamentos = d.lancamentos.filterNot { it.metaId == m.id }) }
+
+    /**
+     * Tira da conta e põe na meta ([guardar]) ou o contrário. Não é gasto nem receita: o dinheiro só muda de lugar.
+     * O que já estava na meta sem ter saído de uma conta (campo "Já guardado") também sai sem entrar em conta
+     * nenhuma: senão, retirar criaria um dinheiro que não existe.
+     */
+    fun moverMeta(m: Meta, contaId: Long?, valor: Centavos, guardar: Boolean) = mudar { d ->
+        val meta = d.metas.firstOrNull { it.id == m.id } ?: return@mudar d
+        val pelaConta = if (guardar) valor else Calculos.saiParaAConta(d, meta, valor)
+        val porFora = if (guardar) 0 else minOf(valor, Calculos.guardadoNa(d, meta)) - pelaConta
+        val x = if (porFora > 0) d.copy(metas = d.metas.map { if (it.id == m.id) it.copy(guardado = it.guardado - porFora) else it }) else d
+        if (pelaConta <= 0 || contaId == null) return@mudar x
+        x.copy(proximoId = x.proximoId + 1, lancamentos = x.lancamentos + Lancamento(
+            x.proximoId, Tipo.TRANSFERENCIA, pelaConta, if (guardar) "Guardado: ${meta.nome}" else "Retirado: ${meta.nome}", hoje(),
+            contaId = contaId.takeIf { guardar }, contaDestinoId = contaId.takeIf { !guardar }, metaId = m.id,
+        ))
+    }
 
     fun salvarOrcamento(categoriaId: Long, limite: Centavos) = mudar { d ->
         val resto = d.orcamentos.filterNot { it.categoriaId == categoriaId }
@@ -254,7 +285,7 @@ class Repositorio(private val armazenamento: Armazenamento, private val hoje: ()
         val linhas = d.lancamentos.sortedBy { it.data }.map { l ->
             listOf(
                 Formato.data(l.data), l.tipo.rotulo, l.descricao, d.categoria(l.categoriaId)?.nome.orEmpty(),
-                d.conta(l.contaId)?.nome ?: d.cartao(l.cartaoId)?.nome.orEmpty(), d.conta(l.contaDestinoId)?.nome.orEmpty(),
+                d.conta(l.contaId)?.nome ?: d.cartao(l.cartaoId)?.nome.orEmpty(), d.conta(l.contaDestinoId)?.nome ?: d.metas.firstOrNull { it.id == l.metaId }?.nome.orEmpty(),
                 Formato.numero(l.valor), if (l.pago) "Sim" else "Não",
                 if (l.parcelas > 1) "${l.parcela}/${l.parcelas}" else "", if (l.evitavel) "Sim" else "",
             ).joinToString(";") { "\"" + it.replace("\"", "\"\"") + "\"" }
@@ -263,6 +294,9 @@ class Repositorio(private val armazenamento: Armazenamento, private val hoje: ()
     }
 
     companion object {
+        /** Só para olhar (avisos com o app fechado): não cria, não muda e não move arquivo nenhum. */
+        fun soLeitura(ctx: Context): Dados? = instancia?.dados ?: ArmazenamentoArquivo(ctx.applicationContext.filesDir).espiar()
+
         @Volatile private var instancia: Repositorio? = null
         fun doApp(ctx: Context): Repositorio = instancia ?: synchronized(this) {
             instancia ?: Repositorio(ArmazenamentoArquivo(ctx.applicationContext.filesDir)).also { instancia = it }

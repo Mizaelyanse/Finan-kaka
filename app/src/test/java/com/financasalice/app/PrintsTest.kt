@@ -325,6 +325,18 @@ class PrintsTest {
         print("36_copias_automaticas")
     }
 
+    @Test @Config(sdk = [35], qualifiers = "w411dp-h1600dp-xxhdpi") // alta: rolar com o relógio parado trava o teste
+    fun funcoesNovas() {
+        val r = Repositorio.doApp(tela.activity); val hoje = LocalDate.now()
+        r.moverMeta(r.dados.metas.first(), r.dados.contas.first { !it.arquivada }.id, 15_000, true)
+        r.salvarFixa(ContaFixa(0, "Streaming", 3_990, 28, true, null, null, YearMonth.from(hoje).plusMonths(1), cartaoId = r.dados.cartoes[0].id))
+        r.adicionar(Lancamento(0, Tipo.DESPESA, 12_000, "Luz", hoje, contaId = r.dados.contas[0].id, pago = false))
+        abrir(); tela.waitForIdle()
+        print("37_principal_nova")
+        clica("Mais"); clica("Contas fixas"); print("38_fixa_no_cartao"); clicaDescricao("Voltar")
+        clica("Avisos de vencimento"); print("39_avisos")
+    }
+
     @Test fun telas() {
         abrir()
         print("03_principal")

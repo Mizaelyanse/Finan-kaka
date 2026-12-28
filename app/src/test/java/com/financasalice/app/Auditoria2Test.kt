@@ -173,7 +173,7 @@ class Auditoria2Test {
         r.salvarCartao(Cartao(0, "Azul", 500_000, 5, 12))
         r.adicionar(Lancamento(0, Tipo.DESPESA_CARTAO, 80_000, "Tênis", LocalDate.of(2026, 11, 1), cartaoId = r.dados.cartoes[0].id), 3)
         r.salvarFixa(ContaFixa(0, "Luz", 20_000, 5, true, null, r.dados.contas[0].id, YearMonth.of(2026, 11)))
-        r.salvarMeta(Meta(0, "Viagem", 100_000, 90_000)); gasto("ifood")
+        r.salvarMeta(Meta(0, "Viagem", 100_000, 90_000)); r.salvarFixa(ContaFixa(0, "Streaming", 3_990, 28, true, null, null, YearMonth.of(2026, 12), cartaoId = r.dados.cartoes[0].id)); gasto("ifood")
         val s = Random(semente)
         val fim = System.currentTimeMillis() + 25_000
         val caminho = ArrayDeque<String>(); val lugares = mutableSetOf<String>(); var toques = 0

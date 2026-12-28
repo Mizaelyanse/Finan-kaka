@@ -29,12 +29,13 @@ object Json {
                 .talvez("contaDestinoId", l.contaDestinoId).talvez("cartaoId", l.cartaoId).put("pago", l.pago)
                 .put("parcela", l.parcela).put("parcelas", l.parcelas).talvez("grupo", l.grupo).talvez("fixaId", l.fixaId)
                 .talvez("faturaRef", l.faturaRef?.toString()).put("observacao", l.observacao).put("evitavel", l.evitavel)
-                .talvez("pagoEm", l.pagoEm?.toString())
+                .talvez("pagoEm", l.pagoEm?.toString()).talvez("metaId", l.metaId)
         })
         put("fixas", arr(d.fixas) { f ->
             JSONObject().put("id", f.id).put("descricao", f.descricao).put("valor", f.valor).put("dia", f.dia)
                 .put("despesa", f.despesa).talvez("categoriaId", f.categoriaId).talvez("contaId", f.contaId)
                 .put("inicio", f.inicio.toString()).put("ativa", f.ativa).talvez("geradoAte", f.geradoAte?.toString())
+                .talvez("cartaoId", f.cartaoId)
         })
         put("metas", arr(d.metas) { m ->
             JSONObject().put("id", m.id).put("nome", m.nome).put("alvo", m.alvo).put("guardado", m.guardado)
@@ -80,6 +81,7 @@ object Json {
                     evitavel = if (it.has("evitavel")) it.getBoolean("evitavel")
                     else Evitavel.podeSer(Tipo.valueOf(it.getString("tipo"))) && it.longOuNulo("fixaId") == null && Evitavel.grupo(it.optString("descricao")) != null,
                     pagoEm = it.textoOuNulo("pagoEm")?.let(LocalDate::parse),
+                    metaId = it.longOuNulo("metaId"),
                 )
             },
             fixas = lista(o, "fixas") {
@@ -89,6 +91,7 @@ object Json {
                     categoriaId = it.longOuNulo("categoriaId"), contaId = it.longOuNulo("contaId"),
                     inicio = YearMonth.parse(it.getString("inicio")), ativa = it.optBoolean("ativa", true),
                     geradoAte = it.textoOuNulo("geradoAte")?.let(YearMonth::parse),
+                    cartaoId = it.longOuNulo("cartaoId"),
                 )
             },
             metas = lista(o, "metas") {

@@ -74,7 +74,7 @@ fun AberturaApp(primeiraVez: Boolean, terminou: () -> Unit) {
             } else {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Image(
-                        painterResource(R.drawable.logo_gato), contentDescription = "Logo Finanças Digital",
+                        painterResource(R.drawable.logo_app), contentDescription = "Logo Finanças Digital",
                         modifier = Modifier.size(if (primeiraVez) 230.dp else 190.dp),
                     )
                     Spacer(Modifier.height(16.dp))
@@ -85,11 +85,11 @@ fun AberturaApp(primeiraVez: Boolean, terminou: () -> Unit) {
     }
 }
 
-/** Logo do Finanças Digital: tinta preta no modo dia, branca no modo noite. */
+/** Logo do Finanças Digital (a mesma arte do ícone, redonda: serve de dia e de noite). */
 @Composable
 fun LogoGato(tamanho: Int) {
     Image(
-        painterResource(if (Cores.escuro) R.drawable.logo_gato_noite else R.drawable.logo_gato),
+        painterResource(R.drawable.logo_app),
         contentDescription = "Logo Finanças Digital",
         modifier = Modifier.size(tamanho.dp),
     )

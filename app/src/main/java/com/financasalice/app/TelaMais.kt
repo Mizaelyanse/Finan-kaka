@@ -78,6 +78,7 @@ fun TelaMais(grupo: GrupoMais, mudarGrupo: (GrupoMais) -> Unit, mudarModo: (Bool
                     ItemMenuMais("◎", "Metas", "Objetivos para juntar dinheiro") { abrir(Sub.METAS) }
                     ItemMenuMais("◆", "Categorias", "Nomes e cores") { abrir(Sub.CATEGORIAS) }
                     ItemMenuMais("↻", "Contas fixas", "Aluguel, luz, salário: lançados todo mês") { abrir(Sub.FIXAS) }
+                    ItemMenuMais("◷", "Avisos de vencimento", "O celular avisa antes da conta vencer") { abrir(Sub.AVISOS) }
                     ItemMenuMais("◕", "Bronca do gatinho", "Pop-up quando gastar demais numa categoria") { abrir(Sub.GATINHO) }
                     ItemMenuMais("⇩", "Backup e restaurar", "Guardar uma cópia dos dados") { abrir(Sub.BACKUP) }
                     ItemMenuMais("⇧", "Exportar planilha", "Excel / Google Planilhas", ultimo = true) { abrir(Sub.BACKUP) }
@@ -291,10 +292,11 @@ fun TelaCartoes(repo: Repositorio, mes: YearMonth, oculto: Boolean, voltar: () -
     }
     excluir?.let { c ->
         val usado = d.lancamentos.any { it.cartaoId == c.id }
-        val deve = Calculos.limiteUsado(d, c)
+        val deve = Calculos.limiteUsado(d, c, Relogio.hoje)
         Confirmar(
             "Excluir cartão",
-            if (usado) "\"${c.nome}\" tem compras lançadas, então será arquivado (o histórico fica)." + (if (deve > 0) "\n\nAinda faltam ${Formato.moeda(deve, oculto)} em faturas: elas aparecem em Contas a pagar até você pagar." else "") else "Excluir o cartão \"${c.nome}\"?",
+            (if (usado) "\"${c.nome}\" tem compras lançadas, então será arquivado (o histórico fica)." + (if (deve > 0) "\n\nAinda faltam ${Formato.moeda(deve, oculto)} em faturas: elas aparecem em Contas a pagar até você pagar." else "") else "Excluir o cartão \"${c.nome}\"?") +
+                if (d.fixas.any { it.cartaoId == c.id }) "\n\nAs contas fixas dele passam para ${d.cartoes.firstOrNull { !it.arquivado && it.id != c.id }?.let { "o cartão \"${it.nome}\"" } ?: "uma conta, como \"a pagar\""}." else "",
             if (usado) "Arquivar" else "Excluir",
             confirmar = { repo.excluirCartao(c); excluir = null }, cancelar = { excluir = null },
         )
@@ -475,7 +477,7 @@ fun TelaFixas(repo: Repositorio, oculto: Boolean, voltar: () -> Unit) {
     var excluir by remember { mutableStateOf<ContaFixa?>(null) }
     TelaLista("Contas fixas", voltar) {
         Bloco {
-            Text("O app lança estas contas todo mês, como \"a pagar\". Quando pagar, é só marcar como pago.", color = Cores.TextoSuave, fontSize = 13.sp)
+            Text("O app lança estas contas todo mês. As que saem de uma conta ficam \"a pagar\"; as do cartão entram direto na fatura.", color = Cores.TextoSuave, fontSize = 13.sp)
         }
         listOf(true, false).forEach { despesa ->
             val lista = d.fixas.filter { it.despesa == despesa }.sortedBy { it.dia }
@@ -485,7 +487,7 @@ fun TelaFixas(repo: Repositorio, oculto: Boolean, voltar: () -> Unit) {
                 lista.forEach { f ->
                     ItemLista(
                         f.descricao,
-                        "Todo dia ${f.dia}" + (d.categoria(f.categoriaId)?.let { " · ${it.nome}" } ?: "") + if (!f.ativa) " · pausada" else "",
+                        "Todo dia ${f.dia}" + (d.categoria(f.categoriaId)?.let { " · ${it.nome}" } ?: "") + (d.cartao(f.cartaoId)?.let { " · fatura ${it.nome}" } ?: "") + if (!f.ativa) " · pausada" else "",
                         Formato.moeda(f.valor, oculto), if (f.ativa) Cores.Texto else Cores.TextoApagado,
                     ) { editando = f }
                 }
@@ -497,7 +499,7 @@ fun TelaFixas(repo: Repositorio, oculto: Boolean, voltar: () -> Unit) {
         EditarFixa(repo.dados, editando, { nova = false; editando = null }, { excluir = it; editando = null }) { repo.salvarFixa(it); nova = false; editando = null }
     }
     excluir?.let { f ->
-        Confirmar("Excluir conta fixa", "Excluir \"${f.descricao}\"? Os lançamentos já pagos ficam; os que ainda estão a pagar são apagados.", confirmar = { repo.excluirFixa(f); excluir = null }, cancelar = { excluir = null })
+        Confirmar("Excluir conta fixa", "Excluir \"${f.descricao}\"? Os lançamentos já pagos ficam; os que ainda estão a pagar são apagados." + if (f.cartaoId != null) " No cartão, saem só os próximos meses." else "", confirmar = { repo.excluirFixa(f); excluir = null }, cancelar = { excluir = null })
     }
 }
 
@@ -511,18 +513,24 @@ private fun EditarFixa(d: Dados, f: ContaFixa?, fechar: () -> Unit, excluir: (Co
     var categoriaId by rememberSaveable { mutableStateOf(f?.categoriaId) }
     var contaId by rememberSaveable { mutableStateOf(f?.contaId ?: d.contas.firstOrNull { !it.arquivada }?.id) }
     var ativa by rememberSaveable { mutableStateOf(f?.ativa ?: true) }
+    var cartaoId by rememberSaveable { mutableStateOf(f?.cartaoId) }
+    val cartoes = d.cartoes.filter { !it.arquivado || it.id == f?.cartaoId }
     AlertDialog(
         onDismissRequest = fechar, properties = DialogoDeCadastro,
         containerColor = Cores.CartaoAlto,
         title = { Text(if (f == null) "Nova conta fixa" else "Editar conta fixa", fontWeight = FontWeight.Bold) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (f == null) Segmentos(listOf(true, false), despesa, { if (it) "Despesa" else "Receita" }, { despesa = it; categoriaId = null })
+                if (f == null) Segmentos(listOf(true, false), despesa, { if (it) "Despesa" else "Receita" }, { despesa = it; categoriaId = null; if (!it) cartaoId = null })
                 Campo("Descrição (ex.: Aluguel)", descricao, { descricao = it })
                 CampoValor("Valor", valor, { valor = it })
                 Seletor("Dia do mês", (1..31).toList(), dia, { "Todo dia $it" }, { dia = it })
                 Seletor("Categoria", d.categorias.filter { it.despesa == despesa }, d.categoria(categoriaId), { it.nome }, { categoriaId = it.id })
-                Seletor(if (despesa) "Sai da conta" else "Entra na conta", d.contas.filter { !it.arquivada }, d.conta(contaId), { it.nome }, { contaId = it.id }, icone = { IconeBanco(it.banco, 26) })
+                if (despesa && cartoes.isNotEmpty()) Segmentos(listOf(false, true), cartaoId != null, { if (it) "No cartão" else "Na conta" }, { cartaoId = if (it) cartaoId ?: Calculos.cartaoProvavel(d) ?: cartoes.first().id else null })
+                if (cartaoId != null) {
+                    Seletor("Cartão", cartoes, d.cartao(cartaoId), { it.nome }, { cartaoId = it.id })
+                    Text(if (f == null && dia < Relogio.hoje.dayOfMonth) "O dia $dia deste mês já passou: começa no mês que vem." else "Entra na fatura todo mês, sem precisar marcar como pago.", color = Cores.TextoSuave, fontSize = 12.sp)
+                } else Seletor(if (despesa) "Sai da conta" else "Entra na conta", d.contas.filter { !it.arquivada }, d.conta(contaId), { it.nome }, { contaId = it.id }, icone = { IconeBanco(it.banco, 26) })
                 if (f != null) Interruptor("Ativa", ativa, if (ativa) null else "Pausada: some dos próximos meses até você ativar de novo.") { ativa = it }
                 if (f != null) Text("Mudanças valem para os próximos meses. O deste mês você muda tocando nele em Transações.", color = Cores.TextoSuave, fontSize = 12.sp)
                 if (f != null) TextButton(onClick = { excluir(f) }) { Text("Excluir conta fixa", color = Cores.Despesa) }
@@ -533,7 +541,8 @@ private fun EditarFixa(d: Dados, f: ContaFixa?, fechar: () -> Unit, excluir: (Co
                 salvar(
                     (f ?: ContaFixa(0, "", 0, 1, despesa, null, null, YearMonth.from(Relogio.hoje))).copy(
                         descricao = descricao.trim(), valor = valor, dia = dia, despesa = despesa,
-                        categoriaId = categoriaId, contaId = contaId, ativa = ativa,
+                        categoriaId = categoriaId, ativa = ativa, cartaoId = cartaoId,
+                        contaId = if (cartaoId != null) null else contaId,
                     ),
                 )
             }) { Text("Salvar") }

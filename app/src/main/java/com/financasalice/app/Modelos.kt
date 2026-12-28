@@ -57,9 +57,10 @@ data class Lancamento(
     val observacao: String = "",
     val evitavel: Boolean = false, // dava para não ter gastado (ver Evitavel)
     val pagoEm: LocalDate? = null, // pago antes do vencimento: o dia em que mexeu no saldo
+    val metaId: Long? = null, // transferência entre uma conta e uma meta (guardar: sem destino; retirar: sem origem)
 )
 
-/** Conta fixa (aluguel, luz, salário...): o app cria o lançamento de cada mês sozinho. */
+/** Conta fixa (aluguel, luz, salário, streaming...): o app cria o lançamento de cada mês sozinho. */
 data class ContaFixa(
     val id: Long,
     val descricao: String,
@@ -71,13 +72,14 @@ data class ContaFixa(
     val inicio: YearMonth,
     val ativa: Boolean = true,
     val geradoAte: YearMonth? = null, // último mês já lançado (apagar um lançamento não faz ele voltar)
+    val cartaoId: Long? = null, // despesa paga no cartão: vira compra na fatura de cada mês (e contaId fica vazio)
 )
 
 data class Meta(
     val id: Long,
     val nome: String,
     val alvo: Centavos,
-    val guardado: Centavos = 0,
+    val guardado: Centavos = 0, // o que já tinha antes; o que entra e sai pelas contas são lançamentos (ver Calculos.guardadoNa)
     val prazo: LocalDate? = null,
 )
 

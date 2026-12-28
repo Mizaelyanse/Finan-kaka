@@ -93,7 +93,7 @@ object Alice {
             se(doMes.any { it.tipo == Tipo.RECEITA && it.pago && it.data == hoje }, 5, f.dinheiroHoje)
             se(receitas > 0 && gastos > receitas, 5, f.vermelho)
             se(receitas > 0 && gastos <= receitas * 7 / 10 && hoje.dayOfMonth >= 20, 5, f.sobrando)
-            se(d.metas.any { Calculos.progressoMeta(it) in 0.8f..0.999f }, 3, f.metaQuase)
+            se(Calculos.metas(d).any { Calculos.progressoMeta(it) in 0.8f..0.999f }, 3, f.metaQuase)
             se(d.avisos.any { it.ativo && Calculos.nivelBronca(Calculos.gastoNaCategoria(d, it.categoriaId, mes), it.limite) > 0 }, 3, f.gatinhoContou)
             se(Evitavel.doMes(d, mes).size >= 3, 3, f.evitaveis)
             // Sempre no sorteio
